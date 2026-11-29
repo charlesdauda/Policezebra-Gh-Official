@@ -16,7 +16,7 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "node src/db/seed.js",
     "admin:create": "node scripts/create-admin.js",
-    "check": "node --check src/index.js && node --check src/routes/orders.js && node --check src/routes/payments.js"
+    "check": "node --check src/index.js && node --check src/db/schema.js && node --check src/config/env.js && node --check src/services/email.js && node --check src/services/orders.js && node --check src/services/paystack.js && node --check src/routes/orders.js && node --check src/routes/payments.js && node --check src/routes/admin.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",

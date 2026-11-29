@@ -93,3 +93,36 @@ export const adminUsers = pgTable("admin_users", {
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const orderReceiptEmails = pgTable("order_receipt_emails", {
+  id: uuid("id").defaultRandom().primaryKey(),
+
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+
+  recipientEmail: varchar("recipient_email", { length: 254 }).notNull(),
+
+  status: varchar("status", { length: 30 })
+    .notNull()
+    .default("pending"),
+
+  attempts: integer("attempts").notNull().default(0),
+
+  resendEmailId: varchar("resend_email_id", { length: 180 }),
+
+  lastError: text("last_error"),
+
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+}, (t) => [
+  uniqueIndex("order_receipt_emails_order_unique").on(t.orderId),
+  index("order_receipt_emails_status_idx").on(t.status),
+]);
