@@ -1,20 +1,23 @@
-
 import { Router } from "express";
 import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
+
 import { db, schema } from "../db/index.js";
+
 import {
   createPendingOrder,
   releaseOrderReservation,
 } from "../services/orders.js";
+
 import { quoteOrder } from "../services/quotes.js";
 import { chargeMobileMoney } from "../services/paystack.js";
 import { requirePaystackConfig } from "../config/paystack.js";
 import { HttpError } from "../utils/httpError.js";
+import { notifyAdminIfEnabled } from "../services/notifications.js";
 
 const router = Router();
 
-const { orders, payments } = schema;
+const { orders, payments, storeSettings } = schema;
 
 const checkoutSchema = z.object({
   customer: z.object({
@@ -45,6 +48,42 @@ const checkoutSchema = z.object({
 }).strict();
 
 /**
+ * Prevent new orders when the store is closed or in maintenance mode.
+ */
+async function assertStoreCanAcceptOrders() {
+  const [settings] = await db
+    .select({
+      storeOpen: storeSettings.storeOpen,
+      maintenanceMode: storeSettings.maintenanceMode,
+    })
+    .from(storeSettings)
+    .where(eq(storeSettings.id, "main"))
+    .limit(1);
+
+  // Fail closed if the store settings record is missing.
+  if (!settings) {
+    throw new HttpError(
+      503,
+      "Store availability could not be confirmed. Please try again later.",
+    );
+  }
+
+  if (settings.maintenanceMode) {
+    throw new HttpError(
+      503,
+      "Our store is temporarily undergoing maintenance. Please try again later.",
+    );
+  }
+
+  if (!settings.storeOpen) {
+    throw new HttpError(
+      403,
+      "Our store is currently closed and is not accepting new orders.",
+    );
+  }
+}
+
+/**
  * Get a price quote using server-side product prices.
  */
 router.post("/quote", async (req, res, next) => {
@@ -64,6 +103,9 @@ router.post("/quote", async (req, res, next) => {
 /**
  * Create an order and initiate a Ghana Mobile Money charge.
  *
+ * New orders are rejected when the store is closed or in
+ * maintenance mode.
+ *
  * The customer remains on the website. Paystack sends the approval
  * request to the selected Mobile Money number.
  *
@@ -75,6 +117,10 @@ router.post("/", async (req, res, next) => {
   let paymentRecordCreated = false;
 
   try {
+    // Check store availability BEFORE creating an order,
+    // reserving stock or initiating a Paystack payment.
+    await assertStoreCanAcceptOrders();
+
     requirePaystackConfig();
 
     const input = checkoutSchema.parse(req.body);
@@ -137,6 +183,15 @@ router.post("/", async (req, res, next) => {
         error.message,
       );
 
+      await notifyAdminIfEnabled(db, "newOrders", {
+        type: "new_order",
+        title: "New order received",
+        message: `Order ${order.orderNumber} was placed by ${order.customerName}. Payment initiation response is being confirmed.`,
+        targetUrl: `/admin/orders/${order.id}`,
+        entityId: order.id,
+        dedupeKey: `new_order:${order.id}`,
+      });
+
       return res.status(202).json({
         orderNumber: order.orderNumber,
         reference: order.reference,
@@ -173,6 +228,15 @@ router.post("/", async (req, res, next) => {
      * the order is not marked as paid here. The verification endpoint
      * and webhook handler are responsible for confirming payment.
      */
+    await notifyAdminIfEnabled(db, "newOrders", {
+      type: "new_order",
+      title: "New order received",
+      message: `Order ${order.orderNumber} was placed by ${order.customerName}.`,
+      targetUrl: `/admin/orders/${order.id}`,
+      entityId: order.id,
+      dedupeKey: `new_order:${order.id}`,
+    });
+
     return res.status(202).json({
       orderNumber: order.orderNumber,
       reference: order.reference,

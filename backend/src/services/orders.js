@@ -1,4 +1,3 @@
-
 import crypto from "node:crypto";
 import {
   and,
@@ -11,6 +10,10 @@ import {
 import { db, schema } from "../db/index.js";
 import { env } from "../config/env.js";
 import { HttpError } from "../utils/httpError.js";
+import {
+  createAdminNotification,
+  getStoreNotificationSettings,
+} from "./notifications.js";
 
 const {
   products,
@@ -19,6 +22,7 @@ const {
   orderItems,
   payments,
   webhookEvents,
+  storeSettings,
 } = schema;
 
 /**
@@ -52,6 +56,42 @@ export async function createPendingOrder(input) {
   }
 
   const created = await db.transaction(async (tx) => {
+    // Lock the store settings row while checking availability.
+    // This prevents a concurrent admin closure from slipping
+    // between the availability check and order creation.
+    const [settings] = await tx
+      .select({
+        storeOpen: storeSettings.storeOpen,
+        maintenanceMode: storeSettings.maintenanceMode,
+        lowStockThreshold: storeSettings.lowStockThreshold,
+        notificationSettings: storeSettings.notificationSettings,
+      })
+      .from(storeSettings)
+      .where(eq(storeSettings.id, "main"))
+      .for("update")
+      .limit(1);
+
+    if (!settings) {
+      throw new HttpError(
+        503,
+        "Store availability could not be confirmed. Please try again later.",
+      );
+    }
+
+    if (settings.maintenanceMode) {
+      throw new HttpError(
+        503,
+        "Our store is temporarily undergoing maintenance. Please try again later.",
+      );
+    }
+
+    if (!settings.storeOpen) {
+      throw new HttpError(
+        403,
+        "Our store is currently closed and is not accepting new orders.",
+      );
+    }
+
     const itemSnapshots = [];
     let subtotalPesewas = 0;
 
@@ -111,6 +151,7 @@ export async function createPendingOrder(input) {
         )
         .returning({
           id: productVariants.id,
+          stockQuantity: productVariants.stockQuantity,
         });
 
       if (!reserved) {
@@ -118,6 +159,34 @@ export async function createPendingOrder(input) {
           409,
           `Not enough stock for ${product.name} (${item.color}, ${item.size}).`,
         );
+      }
+
+      // Check the saved low-stock notification preference
+      // and saved threshold.
+      const notificationSettings = {
+        newOrders: true,
+        successfulPayments: true,
+        lowStock: true,
+        ...(settings.notificationSettings || {}),
+      };
+
+      const threshold = Number(settings.lowStockThreshold ?? 5);
+
+      // Notify only when stock crosses from above the threshold
+      // to at or below the threshold.
+      if (
+        notificationSettings.lowStock &&
+        variant.stockQuantity > threshold &&
+        reserved.stockQuantity <= threshold
+      ) {
+        await createAdminNotification(tx, {
+          type: "low_stock",
+          title: "Low stock alert",
+          message: `${product.name} (${item.color}, ${item.size}) has ${reserved.stockQuantity} item(s) remaining.`,
+          targetUrl: "/admin/inventory",
+          entityId: variant.id,
+          dedupeKey: `low_stock:${variant.id}:${crypto.randomUUID()}`,
+        });
       }
 
       // Calculate the line total using the database price.
@@ -443,6 +512,21 @@ export async function applyVerifiedPayment(
         })
         .where(eq(payments.id, payment.id));
 
+      const notificationSettings = (
+        await getStoreNotificationSettings(tx)
+      ).notificationSettings;
+
+      if (notificationSettings.successfulPayments) {
+        await createAdminNotification(tx, {
+          type: "successful_payment",
+          title: "Payment successful",
+          message: `Payment received for order ${order.orderNumber}.`,
+          targetUrl: `/admin/orders/${order.id}`,
+          entityId: order.id,
+          dedupeKey: `successful_payment:${order.id}`,
+        });
+      }
+
       return {
         duplicate: false,
         orderNumber: order.orderNumber,
@@ -495,6 +579,23 @@ export async function applyVerifiedPayment(
         updatedAt: new Date(),
       })
       .where(eq(payments.id, payment.id));
+
+    // Create the successful-payment notification only after
+    // this transaction has successfully claimed the order as paid.
+    const notificationSettings = (
+      await getStoreNotificationSettings(tx)
+    ).notificationSettings;
+
+    if (notificationSettings.successfulPayments) {
+      await createAdminNotification(tx, {
+        type: "successful_payment",
+        title: "Payment successful",
+        message: `Payment received for order ${order.orderNumber}.`,
+        targetUrl: `/admin/orders/${order.id}`,
+        entityId: order.id,
+        dedupeKey: `successful_payment:${order.id}`,
+      });
+    }
 
     return {
       duplicate: false,

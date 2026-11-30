@@ -1,40 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { Link } from "react-router-dom";
-import { PRODUCT_BY_ID, POPULAR_IDS } from "../data/products";
+
+import { useProductCatalog } from "../admin/context/useProductCatalog";
 
 interface Product {
   id: string;
   brand: string;
   name: string;
   price: number;
-  oldPrice?: number;
   image: string;
   badge?: string;
 }
-
-const PRODUCTS: Product[] = POPULAR_IDS.flatMap((id): Product[] => {
-  const p = PRODUCT_BY_ID[id];
-  if (!p) return [];
-  return [{
-    id: p.id,
-    brand: p.brand,
-    name: p.name,
-    price: p.ghs,
-    oldPrice: p.oldGhs,
-    image: p.image,
-    badge: p.badge,
-  }];
-});
 
 const AUTO_MS = 4000;
 const PAUSE_MS = 6000;
 const TAP_QUERY = "(max-width: 1023px)";
 
 const money = (n: number) => `GH₵${n.toFixed(2)}`;
+
 const cardLeft = (el: HTMLDivElement, index: number) => {
   const child = el.children[index] as HTMLElement | undefined;
+
   if (!child) return 0;
+
   return (
     child.getBoundingClientRect().left -
     el.getBoundingClientRect().left +
@@ -90,32 +79,34 @@ const ProductCard = ({
       <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-(--grey)">
         {p.brand}
       </p>
-      <h3 className="mt-2.5 text-[17px] leading-snug text-(--black)">{p.name}</h3>
+
+      <h3 className="mt-2.5 text-[17px] leading-snug text-(--black)">
+        {p.name}
+      </h3>
 
       <div className="mt-3 flex flex-wrap items-center gap-2.5">
-        {p.oldPrice && (
-          <span className="text-[15px] text-(--grey) line-through">
-            {money(p.oldPrice)}
-          </span>
-        )}
         <span className="text-[15px] font-semibold text-(--black)">
           {money(p.price)}
         </span>
-        {p.oldPrice && (
-          <span className="bg-(--navy) px-2 py-0.5 text-[11px] font-bold text-(--white)">
-            Save {money(p.oldPrice - p.price)}
-          </span>
-        )}
       </div>
     </div>
   </article>
 );
 
-const QuickView = ({ p, onClose }: { p: Product; onClose: () => void }) => {
+const QuickView = ({
+  p,
+  onClose,
+}: {
+  p: Product;
+  onClose: () => void;
+}) => {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) =>
+      e.key === "Escape" && onClose();
+
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
+
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
@@ -153,23 +144,22 @@ const QuickView = ({ p, onClose }: { p: Product; onClose: () => void }) => {
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-(--grey)">
             {p.brand}
           </p>
+
           <h3 className="mt-2 pr-6 text-[19px] font-semibold uppercase leading-tight text-(--black) sm:mt-3 sm:pr-0 sm:text-[26px]">
             {p.name}
           </h3>
+
           <div className="mt-2.5 flex items-center gap-2 sm:mt-4 sm:gap-3">
-            {p.oldPrice && (
-              <span className="text-[14px] text-(--grey) line-through sm:text-[16px]">
-                {money(p.oldPrice)}
-              </span>
-            )}
             <span className="text-[17px] font-semibold text-(--black) sm:text-[20px]">
               {money(p.price)}
             </span>
           </div>
+
           <p className="mt-4 hidden text-[15px] leading-normal text-(--grey) sm:block">
-            Clean cuts and easy layers made to be shared. Choose your size and
-            colour on the product page.
+            Explore this Police Zebra product. Select your preferred options
+            on the product page.
           </p>
+
           <Link
             to={`/shop/${p.id}`}
             onClick={onClose}
@@ -186,28 +176,46 @@ const QuickView = ({ p, onClose }: { p: Product; onClose: () => void }) => {
 
 /* ---------- Section ---------- */
 const PopularProducts = () => {
+  const { products: catalogueProducts, loading } = useProductCatalog();
+
+  const PRODUCTS: Product[] = catalogueProducts.slice(0, 6).map((p) => ({
+    id: p.id,
+    brand: p.brand,
+    name: p.name,
+    price: p.ghs,
+    image: p.image,
+    ...(p.badge ? { badge: p.badge } : {}),
+  }));
+
   const trackRef = useRef<HTMLDivElement>(null);
   const hovering = useRef(false);
   const lastTouch = useRef(0);
+
   const [quick, setQuick] = useState<Product | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
 
   // Go to the next card, or back to the first after the last one
   const advance = useCallback(() => {
     const el = trackRef.current;
+
     if (!el || el.children.length === 0) return;
 
-    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    const atEnd =
+      el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+
     if (atEnd) {
       el.scrollTo({ left: 0, behavior: "smooth" });
       return;
     }
 
-    // Find the card currently at the left edge, then move to the one after it
+    // Find the card currently at the left edge,
+    // then move to the one after it
     let current = 0;
     let best = Infinity;
+
     for (let i = 0; i < el.children.length; i++) {
       const dist = Math.abs(cardLeft(el, i) - el.scrollLeft);
+
       if (dist < best) {
         best = dist;
         current = i;
@@ -215,48 +223,66 @@ const PopularProducts = () => {
     }
 
     const next = Math.min(current + 1, el.children.length - 1);
-    el.scrollTo({ left: cardLeft(el, next), behavior: "smooth" });
+
+    el.scrollTo({
+      left: cardLeft(el, next),
+      behavior: "smooth",
+    });
   }, []);
 
   const markTouched = () => {
     lastTouch.current = Date.now();
   };
 
-  // Tap a card to open/close it (mobile and tablet; desktop uses real hover)
+  // Tap a card to open/close it (mobile and tablet;
+  // desktop uses real hover)
   const toggleCard = (id: string) => {
     if (!window.matchMedia(TAP_QUERY).matches) return;
+
     setOpenId((cur) => (cur === id ? null : id));
   };
 
-  // Only a real mouse counts as "hovering" (touch screens fake mouse events)
+  // Only a real mouse counts as hovering
   const onPointerEnter = (e: PointerEvent) => {
-    if (e.pointerType === "mouse") hovering.current = true;
-  };
-  const onPointerLeave = (e: PointerEvent) => {
-    if (e.pointerType === "mouse") hovering.current = false;
+    if (e.pointerType === "mouse") {
+      hovering.current = true;
+    }
   };
 
-  // Tapping anywhere outside a card closes the open one
+  const onPointerLeave = (e: PointerEvent) => {
+    if (e.pointerType === "mouse") {
+      hovering.current = false;
+    }
+  };
+
+  // Tapping outside a card closes the open one
   useEffect(() => {
     if (!openId) return;
+
     const onDown = (e: globalThis.PointerEvent) => {
-      if (!(e.target as HTMLElement).closest("[data-card]")) setOpenId(null);
+      if (!(e.target as HTMLElement).closest("[data-card]")) {
+        setOpenId(null);
+      }
     };
+
     document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
+
+    return () =>
+      document.removeEventListener("pointerdown", onDown);
   }, [openId]);
 
-  // Auto-advance one card at a time. Paused while hovering, after touching,
-  // or while a card / quickview is open.
+  // Auto-advance carousel
   useEffect(() => {
     const id = setInterval(() => {
-      if (hovering.current || quick || openId) return;
+      if (loading || hovering.current || quick || openId) return;
+
       if (Date.now() - lastTouch.current < PAUSE_MS) return;
+
       advance();
     }, AUTO_MS);
 
     return () => clearInterval(id);
-  }, [quick, openId, advance]);
+  }, [loading, quick, openId, advance]);
 
   return (
     <section className="pb-16 pt-6 sm:pb-20 lg:pb-24">
@@ -266,6 +292,7 @@ const PopularProducts = () => {
           <h2 className="text-[26px] font-semibold uppercase leading-none tracking-[0.01em] text-(--black) sm:text-[32px]">
             Popular right now
           </h2>
+
           <Link
             to="/shop"
             className="mt-4 inline-block border-b-2 border-(--navy) pb-0.5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--black) transition-colors hover:text-(--navy)"
@@ -275,7 +302,10 @@ const PopularProducts = () => {
         </div>
 
         {/* Carousel */}
-        <div onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
+        <div
+          onPointerEnter={onPointerEnter}
+          onPointerLeave={onPointerLeave}
+        >
           <div
             ref={trackRef}
             onTouchStart={markTouched}
@@ -283,24 +313,30 @@ const PopularProducts = () => {
             onWheel={markTouched}
             className="-my-8 flex snap-x snap-mandatory gap-5 overflow-x-auto py-8 scrollbar-none [&::-webkit-scrollbar]:hidden"
           >
-            {PRODUCTS.map((p) => (
-              <div
-                key={p.id}
-                className="w-[72%] shrink-0 snap-start sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)]"
-              >
-                <ProductCard
-                  p={p}
-                  open={openId === p.id}
-                  onToggle={() => toggleCard(p.id)}
-                  onQuickView={setQuick}
-                />
-              </div>
-            ))}
+            {!loading &&
+              PRODUCTS.map((p) => (
+                <div
+                  key={p.id}
+                  className="w-[72%] shrink-0 snap-start sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)]"
+                >
+                  <ProductCard
+                    p={p}
+                    open={openId === p.id}
+                    onToggle={() => toggleCard(p.id)}
+                    onQuickView={setQuick}
+                  />
+                </div>
+              ))}
           </div>
         </div>
       </div>
 
-      {quick && <QuickView p={quick} onClose={() => setQuick(null)} />}
+      {quick && (
+        <QuickView
+          p={quick}
+          onClose={() => setQuick(null)}
+        />
+      )}
     </section>
   );
 };

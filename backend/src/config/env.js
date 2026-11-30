@@ -14,6 +14,10 @@ const envSchema = z.object({
 
   DATABASE_URL: z.string().min(1),
 
+  CLOUDINARY_CLOUD_NAME: z.string().optional().default(""),
+  CLOUDINARY_API_KEY: z.string().optional().default(""),
+  CLOUDINARY_API_SECRET: z.string().optional().default(""),
+
   PAYSTACK_SECRET_KEY: z.string().optional().default(""),
   PAYSTACK_CALLBACK_URL: z.string().url(),
 

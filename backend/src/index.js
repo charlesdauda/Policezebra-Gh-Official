@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -60,6 +59,8 @@ app.use(
       "GET",
       "POST",
       "PATCH",
+      "PUT",
+      "DELETE",
       "OPTIONS",
     ],
 
