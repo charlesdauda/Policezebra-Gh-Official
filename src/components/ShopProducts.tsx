@@ -1,12 +1,12 @@
-import { Link } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
-  ALL_PRODUCTS,
-  CATEGORIES,
   eurFmt,
   ghsFmt,
   type Product,
 } from "../data/products";
+
+import { useProductCatalog } from "../admin/context/useProductCatalog";
 
 const ALL_ID = "all";
 
@@ -76,6 +76,26 @@ const ProductCard = ({ p }: { p: Product }) => (
 
 /* ---------- Section ---------- */
 const ShopProducts = () => {
+  const { products, loading, error } = useProductCatalog();
+
+  const categories = useMemo(
+    () => [
+      ...new Map(
+        products.map((product) => [
+          product.category,
+          {
+            id: product.category,
+            label: product.category,
+            products: products.filter(
+              (item) => item.category === product.category
+            ),
+          },
+        ])
+      ).values(),
+    ],
+    [products]
+  );
+
   const [activeId, setActiveId] = useState(ALL_ID);
   const [sort, setSort] = useState<SortKey>("newest");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -84,20 +104,23 @@ const ShopProducts = () => {
   const activeLabel =
     activeId === ALL_ID
       ? "All"
-      : CATEGORIES.find((c) => c.id === activeId)?.label ?? "All";
+      : categories.find((c) => c.id === activeId)?.label ?? "All";
 
   const visible = useMemo(() => {
     const base =
       activeId === ALL_ID
-        ? ALL_PRODUCTS
-        : CATEGORIES.find((c) => c.id === activeId)?.products ?? [];
-    const list = [...new Map(base.map((product) => [product.id, product])).values()];
+        ? products
+        : categories.find((c) => c.id === activeId)?.products ?? [];
+    const list = [...base];
 
     if (sort === "price-low") list.sort((a, b) => a.ghs - b.ghs);
     else if (sort === "price-high") list.sort((a, b) => b.ghs - a.ghs);
-    else if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name));
+    else if (sort === "name") {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    }
+
     return list;
-  }, [activeId, sort]);
+  }, [activeId, sort, products, categories]);
 
   // Close the mobile dropdown on outside tap or Escape
   useEffect(() => {
@@ -121,7 +144,7 @@ const ShopProducts = () => {
 
   const options = [
     { id: ALL_ID, label: "All" },
-    ...CATEGORIES.map((c) => ({ id: c.id, label: c.label })),
+    ...categories.map((c) => ({ id: c.id, label: c.label })),
   ];
 
   return (
@@ -205,6 +228,20 @@ const ShopProducts = () => {
 
           {/* ---------- Products ---------- */}
           <div>
+            {loading && (
+              <p className="mb-4 text-sm text-(--grey)" role="status">
+                Loading product catalogue...
+              </p>
+            )}
+            {error && (
+              <p
+                className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                role="alert"
+              >
+                Could not refresh product catalogue: {error}
+              </p>
+            )}
+
             <div className="mb-5 flex items-center justify-between gap-4 sm:mb-7">
               <p className="text-[14px] text-(--grey)" aria-live="polite">
                 <span className="font-semibold text-(--black)">{visible.length}</span>{" "}

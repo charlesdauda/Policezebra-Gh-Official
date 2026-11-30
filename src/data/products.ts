@@ -23,6 +23,15 @@ export interface ProductColor {
   hex: string;
 }
 
+export interface ProductVariant {
+  id: string;
+  color: string;
+  size: string;
+  sku: string;
+  stockQuantity: number;
+  available: boolean;
+}
+
 export interface Product {
   id: string;
   brand: string;
@@ -37,6 +46,7 @@ export interface Product {
   gallery: string[];
   colors: ProductColor[];
   sizes: string[];
+  variants?: ProductVariant[];
 }
 
 export interface Category {
@@ -100,10 +110,18 @@ const colorByName = new Map(
   catalogue.colorOptions.map((color) => [color.name, color])
 );
 
-const resolveImage = (imageId: string): string => {
-  const image = PRODUCT_IMAGES[imageId];
-  if (!image) throw new Error(`Unknown product image identifier: ${imageId}`);
-  return image;
+export const resolveProductImage = (
+  imageId: string | null | undefined
+): string => {
+  if (!imageId) return "";
+
+  // Cloudinary or other externally hosted image
+  if (/^https?:\/\//i.test(imageId)) {
+    return imageId;
+  }
+
+  // Existing locally imported product images
+  return PRODUCT_IMAGES[imageId] || "";
 };
 
 const resolveColor = (name: string): ProductColor => {
@@ -122,8 +140,10 @@ const toProduct = (entry: CatalogueProduct): Product => ({
   eur: Math.round(entry.priceGhs * EUR_RATE),
   ...(entry.oldPriceGhs !== undefined ? { oldGhs: entry.oldPriceGhs } : {}),
   ...(entry.badge !== undefined ? { badge: entry.badge } : {}),
-  image: resolveImage(entry.imageId),
-  gallery: entry.galleryImageIds.map(resolveImage),
+  image: resolveProductImage(entry.imageId),
+  gallery: entry.galleryImageIds
+    .map(resolveProductImage)
+    .filter(Boolean),
   colors: entry.colors.map(resolveColor),
   sizes: entry.sizes,
 });
