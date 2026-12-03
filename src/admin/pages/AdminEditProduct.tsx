@@ -50,7 +50,11 @@ export default function AdminEditProduct() {
   const [newSize, setNewSize] = useState("");
   const [newStock, setNewStock] = useState("0");
 
+  const [variantValues, setVariantValues] = useState<
+    Record<string, { color: string; size: string }>
+  >({});
   const [stockValues, setStockValues] = useState<Record<string, string>>({});
+  const [savingVariantId, setSavingVariantId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -78,6 +82,14 @@ export default function AdminEditProduct() {
       setActive(data.product.active);
       setImagePreview(data.product.imagePath || "");
 
+      setVariantValues(
+        Object.fromEntries(
+          data.variants.map((variant) => [
+            variant.id,
+            { color: variant.color, size: variant.size },
+          ])
+        )
+      );
       setStockValues(
         Object.fromEntries(
           data.variants.map((variant) => [
@@ -211,6 +223,57 @@ export default function AdminEditProduct() {
       setError(
         err instanceof Error ? err.message : "Unable to update stock."
       );
+    }
+  };
+
+  const updateVariant = async (variant: Variant) => {
+    setError("");
+    setSuccess("");
+
+    const values = variantValues[variant.id] ?? {
+      color: variant.color,
+      size: variant.size,
+    };
+    const color = values.color.trim();
+    const size = values.size.trim();
+
+    if (!color || !size) {
+      setError("Enter both a colour and a size.");
+      return;
+    }
+
+    const duplicate = variants.find((other) => {
+      if (other.id === variant.id) return false;
+      const otherValues = variantValues[other.id] ?? other;
+      return (
+        otherValues.color.trim().toLowerCase() === color.toLowerCase() &&
+        otherValues.size.trim().toLowerCase() === size.toLowerCase()
+      );
+    });
+
+    if (duplicate) {
+      setError("Another variant already uses this colour and size.");
+      return;
+    }
+
+    setSavingVariantId(variant.id);
+
+    try {
+      await adminRequest(`/products/${id}/variants/${variant.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ color, size }),
+      });
+
+      setSuccess(
+        "Variant options updated. Its SKU and stock were preserved."
+      );
+      await loadProduct();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to update variant."
+      );
+    } finally {
+      setSavingVariantId(null);
     }
   };
 
@@ -529,6 +592,63 @@ export default function AdminEditProduct() {
                   }`}
                 >
                   {variant.active ? "Deactivate" : "Reactivate"}
+                </button>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                <div>
+                  <label className="mb-1 block text-xs text-gray-500">
+                    Colour
+                  </label>
+                  <input
+                    value={
+                      variantValues[variant.id]?.color ?? variant.color
+                    }
+                    onChange={(e) =>
+                      setVariantValues((current) => ({
+                        ...current,
+                        [variant.id]: {
+                          color: e.target.value,
+                          size:
+                            current[variant.id]?.size ?? variant.size,
+                        },
+                      }))
+                    }
+                    maxLength={80}
+                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#0b294d]"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-gray-500">
+                    Size
+                  </label>
+                  <input
+                    value={variantValues[variant.id]?.size ?? variant.size}
+                    onChange={(e) =>
+                      setVariantValues((current) => ({
+                        ...current,
+                        [variant.id]: {
+                          color:
+                            current[variant.id]?.color ?? variant.color,
+                          size: e.target.value,
+                        },
+                      }))
+                    }
+                    maxLength={40}
+                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#0b294d]"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void updateVariant(variant)}
+                  disabled={savingVariantId === variant.id}
+                  className="rounded-lg border border-[#0b294d] px-4 py-2 text-xs font-semibold text-[#0b294d] hover:bg-[#f4f0e8] disabled:opacity-60"
+                >
+                  {savingVariantId === variant.id
+                    ? "Saving..."
+                    : "Save Options"}
                 </button>
               </div>
 

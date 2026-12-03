@@ -1411,6 +1411,111 @@ router.delete(
 );
 
 // ==========================================
+// UPDATE PRODUCT VARIANT OPTIONS
+// ==========================================
+
+router.patch(
+  "/products/:id/variants/:variantId",
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const input = z
+        .object({
+          color: z.string().trim().min(1).max(80),
+          size: z.string().trim().min(1).max(40),
+        })
+        .strict()
+        .parse(req.body);
+
+      const variant = await db.transaction(async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(productVariants)
+          .where(
+            and(
+              eq(productVariants.id, req.params.variantId),
+              eq(productVariants.productId, req.params.id),
+            ),
+          )
+          .for("update")
+          .limit(1);
+
+        if (!existing) {
+          throw new HttpError(404, "Product variant not found.");
+        }
+
+        if (
+          input.color === existing.color &&
+          input.size === existing.size
+        ) {
+          return existing;
+        }
+
+        const [pendingReservation] = await tx
+          .select({ id: orderItems.id })
+          .from(orderItems)
+          .innerJoin(orders, eq(orderItems.orderId, orders.id))
+          .where(
+            and(
+              eq(orderItems.productId, existing.productId),
+              eq(orderItems.color, existing.color),
+              eq(orderItems.size, existing.size),
+              eq(orders.status, "pending"),
+            ),
+          )
+          .limit(1);
+
+        if (pendingReservation) {
+          throw new HttpError(
+            409,
+            "Variant options cannot be changed while a pending order reserves this variant. Please wait until the order is completed, cancelled or expires.",
+          );
+        }
+
+        const productVariantsForProduct = await tx
+          .select({
+            id: productVariants.id,
+            color: productVariants.color,
+            size: productVariants.size,
+          })
+          .from(productVariants)
+          .where(eq(productVariants.productId, existing.productId));
+
+        const duplicate = productVariantsForProduct.find(
+          (other) =>
+            other.id !== existing.id &&
+            other.color.toLowerCase() === input.color.toLowerCase() &&
+            other.size.toLowerCase() === input.size.toLowerCase(),
+        );
+
+        if (duplicate) {
+          throw new HttpError(
+            409,
+            "Another variant already uses this colour and size.",
+          );
+        }
+
+        const [updated] = await tx
+          .update(productVariants)
+          .set({
+            color: input.color,
+            size: input.size,
+            updatedAt: new Date(),
+          })
+          .where(eq(productVariants.id, existing.id))
+          .returning();
+
+        return updated;
+      });
+
+      res.json({ variant });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// ==========================================
 // ADD PRODUCT VARIANT
 // ==========================================
 
