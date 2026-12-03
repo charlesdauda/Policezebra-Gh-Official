@@ -1,25 +1,18 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
 interface Message {
   icon: string;
   text: string;
-  cta: string;
-  to: string;
 }
 
 const MESSAGES: Message[] = [
   {
     icon: "ri-truck-line",
     text: "Fast returns. Not the perfect fit? Send it back within 14 days.",
-    cta: "Learn more",
-    to: "/about",
   },
   {
     icon: "ri-price-tag-3-line",
     text: "Get 5% off your first order.",
-    cta: "Shop now",
-    to: "/shop",
   },
 ];
 
@@ -77,13 +70,6 @@ const TopBar = () => {
             >
               <i className={`${m.icon} text-sky-400 text-lg`} aria-hidden="true" />
               <span className="overflow-hidden text-ellipsis">{m.text}</span>
-              <Link
-                to={m.to}
-                className="inline-flex items-center gap-1 font-bold uppercase text-[12.5px] tracking-[0.08em] leading-[1.2] shrink-0 hover:text-sky-400 max-[900px]:hidden"
-              >
-                {m.cta}
-                <i className="ri-arrow-right-line" aria-hidden="true" />
-              </Link>
             </p>
           ))}
         </div>

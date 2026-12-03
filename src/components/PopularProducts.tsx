@@ -16,6 +16,11 @@ interface Product {
 const AUTO_MS = 4000;
 const PAUSE_MS = 6000;
 const TAP_QUERY = "(max-width: 1023px)";
+const FEATURED_PRODUCT_NAMES = [
+  "Police Zebra Hoodie Jacket",
+  "Barbari Branded Goat Tee",
+  "Adult Socks For All",
+];
 
 const money = (n: number) => `GH₵${n.toFixed(2)}`;
 
@@ -178,14 +183,24 @@ const QuickView = ({
 const PopularProducts = () => {
   const { products: catalogueProducts, loading } = useProductCatalog();
 
-  const PRODUCTS: Product[] = catalogueProducts.slice(0, 6).map((p) => ({
-    id: p.id,
-    brand: p.brand,
-    name: p.name,
-    price: p.ghs,
-    image: p.image,
-    ...(p.badge ? { badge: p.badge } : {}),
-  }));
+  const PRODUCTS: Product[] = FEATURED_PRODUCT_NAMES.flatMap((name) => {
+    const p = catalogueProducts.find(
+      (product) => product.name.trim().toLowerCase() === name.toLowerCase()
+    );
+
+    return p
+      ? [
+          {
+            id: p.id,
+            brand: p.brand,
+            name: p.name,
+            price: p.ghs,
+            image: p.image,
+            ...(p.badge ? { badge: p.badge } : {}),
+          },
+        ]
+      : [];
+  });
 
   const trackRef = useRef<HTMLDivElement>(null);
   const hovering = useRef(false);
@@ -317,7 +332,7 @@ const PopularProducts = () => {
               PRODUCTS.map((p) => (
                 <div
                   key={p.id}
-                  className="w-[72%] shrink-0 snap-start sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)]"
+                  className="w-[72%] shrink-0 snap-start sm:w-[calc(50%-10px)] lg:w-[calc(33.333%-13.333px)]"
                 >
                   <ProductCard
                     p={p}
