@@ -264,7 +264,7 @@ const AdminOrderDetails = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-80 items-center justify-center text-sm text-gray-500">
+      <div className="-m-5 flex min-h-[calc(100vh-76px)] items-center justify-center bg-white p-5 text-sm text-gray-500 sm:-m-8 sm:p-8">
         <i className="ri-loader-4-line mr-2 animate-spin text-lg" />
         Loading order details...
       </div>
@@ -273,21 +273,23 @@ const AdminOrderDetails = () => {
 
   if (!order) {
     return (
-      <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
-        <i className="ri-file-search-line text-4xl text-gray-300" />
-        <h2 className="mt-3 font-semibold text-gray-900">
-          Order not found
-        </h2>
-        <p className="mt-1 text-sm text-gray-500">
-          {error || "This order could not be found."}
-        </p>
-        <button
-          type="button"
-          onClick={() => navigate("/admin/orders")}
-          className="mt-5 rounded-lg bg-[#0b294d] px-4 py-2.5 text-sm font-semibold text-white"
-        >
-          Back to orders
-        </button>
+      <div className="-m-5 min-h-[calc(100vh-76px)] bg-white p-5 sm:-m-8 sm:p-8">
+        <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
+          <i className="ri-file-search-line text-4xl text-gray-300" />
+          <h2 className="mt-3 font-semibold text-gray-900">
+            Order not found
+          </h2>
+          <p className="mt-1 text-sm text-gray-500">
+            {error || "This order could not be found."}
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("/admin/orders")}
+            className="mt-5 rounded-lg bg-[#0b294d] px-4 py-2.5 text-sm font-semibold text-white"
+          >
+            Back to orders
+          </button>
+        </div>
       </div>
     );
   }
@@ -295,7 +297,7 @@ const AdminOrderDetails = () => {
   const nextAction = getNextAction();
 
   return (
-    <div className="space-y-6">
+    <div className="-m-5 min-h-[calc(100vh-76px)] space-y-6 bg-white p-5 sm:-m-8 sm:p-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <button
@@ -405,7 +407,7 @@ const AdminOrderDetails = () => {
               ))}
             </div>
 
-            <div className="space-y-3 border-t border-gray-100 bg-gray-50/70 p-5">
+            <div className="space-y-3 border-t border-gray-100 bg-white p-5">
               <MoneyRow label="Subtotal" value={order.subtotalPesewas} />
               <MoneyRow label="Delivery fee" value={order.deliveryFeePesewas} />
               <div className="flex justify-between border-t border-gray-200 pt-3">

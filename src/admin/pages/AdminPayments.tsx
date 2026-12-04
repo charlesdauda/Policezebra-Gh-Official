@@ -1,5 +1,5 @@
-
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { adminRequest } from "../services/api";
 
 type PaymentStatus = "initialized" | "success" | "failed" | "abandoned";
@@ -30,6 +30,9 @@ type PaymentsResponse = {
 };
 
 type StatusFilter = "all" | PaymentStatus;
+type SortOption = "newest" | "oldest" | "highest" | "lowest";
+
+const PAGE_SIZE = 10;
 
 const statusLabels: Record<PaymentStatus, string> = {
   initialized: "Pending",
@@ -39,10 +42,10 @@ const statusLabels: Record<PaymentStatus, string> = {
 };
 
 const statusStyles: Record<PaymentStatus, string> = {
-  initialized: "bg-amber-50 text-amber-700",
-  success: "bg-green-50 text-green-700",
-  failed: "bg-red-50 text-red-700",
-  abandoned: "bg-gray-100 text-gray-600",
+  initialized: "border border-amber-700/30 bg-amber-50 text-amber-700",
+  success: "border border-emerald-700/30 bg-emerald-50 text-emerald-800",
+  failed: "border border-red-700/30 bg-red-50 text-red-700",
+  abandoned: "border border-(--border) bg-white text-(--grey)",
 };
 
 const filterOptions: { label: string; value: StatusFilter }[] = [
@@ -51,6 +54,13 @@ const filterOptions: { label: string; value: StatusFilter }[] = [
   { label: "Pending", value: "initialized" },
   { label: "Failed", value: "failed" },
   { label: "Abandoned", value: "abandoned" },
+];
+
+const sortOptions: { label: string; value: SortOption }[] = [
+  { label: "Newest first", value: "newest" },
+  { label: "Oldest first", value: "oldest" },
+  { label: "Highest amount", value: "highest" },
+  { label: "Lowest amount", value: "lowest" },
 ];
 
 const formatMoney = (pesewas: number, currency = "GHS") =>
@@ -66,10 +76,22 @@ const formatDate = (date: string) =>
     timeStyle: "short",
   }).format(new Date(date));
 
+// Escapes a value for CSV and blocks spreadsheet formula injection
+const toCsvCell = (value: string | number | null) => {
+  let text = String(value ?? "");
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+};
+
 const AdminPayments = () => {
   const [records, setRecords] = useState<PaymentRecord[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<StatusFilter>("all");
+  const [channel, setChannel] = useState("all");
+  const [sort, setSort] = useState<SortOption>("newest");
+  const [page, setPage] = useState(1);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -93,24 +115,72 @@ const AdminPayments = () => {
     void loadPayments();
   }, [loadPayments]);
 
+  // Go back to page 1 and close any open row when the view changes
+  useEffect(() => {
+    setPage(1);
+    setExpandedId(null);
+  }, [search, filter, channel, sort]);
+
+  const channels = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          records
+            .map(({ payment }) => payment.channel)
+            .filter((item): item is string => Boolean(item))
+        )
+      ).sort(),
+    [records]
+  );
+
   const filteredRecords = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return records.filter(({ payment, orderNumber, customerName, customerEmail }) => {
-      const matchesSearch =
-        !query ||
-        payment.paystackReference.toLowerCase().includes(query) ||
-        (payment.transactionId || "").toLowerCase().includes(query) ||
-        orderNumber.toLowerCase().includes(query) ||
-        customerName.toLowerCase().includes(query) ||
-        customerEmail.toLowerCase().includes(query);
+    const result = records.filter(
+      ({ payment, orderNumber, customerName, customerEmail }) => {
+        const matchesSearch =
+          !query ||
+          payment.paystackReference.toLowerCase().includes(query) ||
+          (payment.transactionId || "").toLowerCase().includes(query) ||
+          orderNumber.toLowerCase().includes(query) ||
+          customerName.toLowerCase().includes(query) ||
+          customerEmail.toLowerCase().includes(query);
 
-      const matchesStatus =
-        filter === "all" || payment.status === filter;
+        const matchesStatus = filter === "all" || payment.status === filter;
+        const matchesChannel = channel === "all" || payment.channel === channel;
 
-      return matchesSearch && matchesStatus;
+        return matchesSearch && matchesStatus && matchesChannel;
+      }
+    );
+
+    return [...result].sort((a, b) => {
+      switch (sort) {
+        case "oldest":
+          return (
+            new Date(a.payment.createdAt).getTime() -
+            new Date(b.payment.createdAt).getTime()
+          );
+        case "highest":
+          return b.payment.amountPesewas - a.payment.amountPesewas;
+        case "lowest":
+          return a.payment.amountPesewas - b.payment.amountPesewas;
+        default:
+          return (
+            new Date(b.payment.createdAt).getTime() -
+            new Date(a.payment.createdAt).getTime()
+          );
+      }
     });
-  }, [records, search, filter]);
+  }, [records, search, filter, channel, sort]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+
+  const pagedRecords = useMemo(
+    () => filteredRecords.slice(pageStart, pageStart + PAGE_SIZE),
+    [filteredRecords, pageStart]
+  );
 
   const stats = useMemo(() => {
     const successful = records.filter(
@@ -120,13 +190,8 @@ const AdminPayments = () => {
     return {
       total: records.length,
       successful: successful.length,
-      pending: records.filter(
-        ({ payment }) => payment.status === "initialized"
-      ).length,
-      failed: records.filter(
-        ({ payment }) =>
-          payment.status === "failed" || payment.status === "abandoned"
-      ).length,
+      pending: records.filter(({ payment }) => payment.status === "initialized")
+        .length,
       revenue: successful.reduce(
         (total, { payment }) => total + payment.amountPesewas,
         0
@@ -134,15 +199,103 @@ const AdminPayments = () => {
     };
   }, [records]);
 
+  const filterCounts = useMemo(() => {
+    const result: Record<StatusFilter, number> = {
+      all: records.length,
+      success: 0,
+      initialized: 0,
+      failed: 0,
+      abandoned: 0,
+    };
+
+    records.forEach(({ payment }) => {
+      result[payment.status] += 1;
+    });
+
+    return result;
+  }, [records]);
+
+  const copyText = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 1500);
+    } catch {
+      setError("Unable to copy to the clipboard. Please copy it manually.");
+    }
+  };
+
+  const exportCsv = () => {
+    const headers = [
+      "Order",
+      "Customer",
+      "Email",
+      "Phone",
+      "Reference",
+      "Transaction ID",
+      "Channel",
+      "Currency",
+      "Amount",
+      "Status",
+      "Date",
+    ];
+
+    const rows = filteredRecords.map(
+      ({ payment, orderNumber, customerName, customerEmail, customerPhone }) => [
+        orderNumber,
+        customerName,
+        customerEmail,
+        customerPhone,
+        payment.paystackReference,
+        payment.transactionId,
+        payment.channel,
+        payment.currency,
+        (payment.amountPesewas / 100).toFixed(2),
+        statusLabels[payment.status],
+        new Date(payment.createdAt).toISOString(),
+      ]
+    );
+
+    const csv = [headers, ...rows]
+      .map((row) => row.map(toCsvCell).join(","))
+      .join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = `payments-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const hasActiveFilters =
+    search.trim() !== "" || filter !== "all" || channel !== "all";
+
+  const clearFilters = () => {
+    setSearch("");
+    setFilter("all");
+    setChannel("all");
+  };
+
   return (
-    <div className="space-y-7">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="-m-5 min-h-[calc(100vh-76px)] space-y-7 bg-white p-5 sm:-m-8 sm:p-8">
+      {/* Heading */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-gray-500">Business management</p>
-          <h1 className="mt-1 text-2xl font-bold text-[#0b294d]">
+          <span className="inline-flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.14em] text-(--black)">
+            <span className="h-px w-8 bg-(--navy)" aria-hidden="true" />
+            Business management
+          </span>
+
+          <h1 className="mt-3 text-[28px] font-semibold uppercase leading-none tracking-[0.01em] text-(--black) sm:text-[34px]">
             Payments
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+
+          <p className="mt-3 text-[15px] text-(--grey)">
             Monitor Paystack transactions and payment activity.
           </p>
         </div>
@@ -151,184 +304,437 @@ const AdminPayments = () => {
           type="button"
           onClick={() => void loadPayments()}
           disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          className="flex h-11 cursor-pointer items-center gap-2 rounded-md border-[1.5px] border-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--navy) transition-colors duration-200 hover:bg-(--navy) hover:text-(--white) disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <i className="ri-refresh-line" />
-          Refresh payments
+          <i
+            className={`ri-refresh-line text-[16px] ${loading ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          Refresh
         </button>
       </div>
 
+      {/* Error */}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-md border border-red-700/30 bg-red-50 p-4 text-[14px] leading-normal text-red-700"
+        >
+          <i className="ri-error-warning-line mt-0.5 text-[18px]" aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Summary */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
         <PaymentStat
           label="Payment records"
           value={stats.total}
           icon="ri-wallet-3-line"
+          tone="navy"
         />
         <PaymentStat
-          label="Successful payments"
+          label="Successful"
           value={stats.successful}
           icon="ri-checkbox-circle-line"
+          tone="emerald"
         />
         <PaymentStat
-          label="Pending payments"
+          label="Pending"
           value={stats.pending}
           icon="ri-time-line"
+          tone="amber"
         />
         <PaymentStat
           label="Successful revenue"
           value={formatMoney(stats.revenue)}
           icon="ri-money-dollar-circle-line"
+          tone="navy"
         />
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white">
-        <div className="space-y-4 border-b border-gray-100 p-4 sm:p-5">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold text-gray-900">
-                Transaction history
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Latest payment records from your store.
-              </p>
-            </div>
+      {/* Search, dropdowns and filters */}
+      <div className="space-y-4 rounded-xl border border-(--border) bg-white p-4">
+        <div className="flex flex-col gap-3 lg:flex-row">
+          <div className="relative flex-1">
+            <i
+              className="ri-search-line pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[18px] text-(--grey)"
+              aria-hidden="true"
+            />
 
-            <div className="relative w-full lg:max-w-sm">
-              <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search reference, order or customer..."
-                className="w-full rounded-lg border border-gray-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#0b294d]"
-              />
-            </div>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search reference, transaction ID, order or customer..."
+              aria-label="Search payments"
+              className="h-11 w-full rounded-md border border-(--border) bg-white pl-11 pr-4 text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
+            />
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {filterOptions.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => setFilter(option.value)}
-                className={`rounded-full px-3.5 py-2 text-xs font-semibold transition ${
-                  filter === option.value
-                    ? "bg-[#0b294d] text-white"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
+          <div className="relative lg:w-48">
+            <select
+              value={channel}
+              onChange={(event) => setChannel(event.target.value)}
+              aria-label="Filter by payment channel"
+              className="h-11 w-full cursor-pointer appearance-none rounded-md border border-(--border) bg-white pl-4 pr-10 text-[15px] capitalize text-(--black) outline-none transition-colors focus:border-(--navy)"
+            >
+              <option value="all">All channels</option>
+              {channels.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+            <i
+              className="ri-arrow-down-s-line pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[20px] text-(--black)"
+              aria-hidden="true"
+            />
+          </div>
+
+          <div className="relative lg:w-52">
+            <select
+              value={sort}
+              onChange={(event) => setSort(event.target.value as SortOption)}
+              aria-label="Sort payments"
+              className="h-11 w-full cursor-pointer appearance-none rounded-md border border-(--border) bg-white pl-4 pr-10 text-[15px] text-(--black) outline-none transition-colors focus:border-(--navy)"
+            >
+              {sortOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <i
+              className="ri-arrow-down-s-line pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[20px] text-(--black)"
+              aria-hidden="true"
+            />
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          {filterOptions.map((option) => {
+            const isActive = filter === option.value;
+
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setFilter(option.value)}
+                className={`flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3.5 text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors duration-200 ${
+                  isActive
+                    ? "border-(--navy) bg-(--navy) text-(--white)"
+                    : "border-(--border) bg-white text-(--grey) hover:border-(--navy) hover:text-(--navy)"
+                }`}
+              >
+                {option.label}
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] ${
+                    isActive
+                      ? "bg-white/20 text-(--white)"
+                      : "bg-white text-(--grey)"
+                  }`}
+                >
+                  {filterCounts[option.value]}
+                </span>
+              </button>
+            );
+          })}
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="flex h-9 cursor-pointer items-center gap-1.5 px-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-(--grey) transition-colors hover:text-(--navy)"
+            >
+              <i className="ri-close-line text-[16px]" aria-hidden="true" />
+              Clear filters
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Transaction history */}
+      <div className="overflow-hidden rounded-xl border border-(--border) bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border) px-5 py-5">
+          <div>
+            <h2 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+              Transaction History
+            </h2>
+            <p className="mt-1 text-[13px] text-(--grey)">
+              {filteredRecords.length} payment(s) found
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={loading || filteredRecords.length === 0}
+            className="flex h-10 cursor-pointer items-center gap-2 rounded-md border-[1.5px] border-(--navy) px-4 text-[12px] font-semibold uppercase tracking-[0.06em] text-(--navy) transition-colors duration-200 hover:bg-(--navy) hover:text-(--white) disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <i className="ri-download-2-line text-[16px]" aria-hidden="true" />
+            Export CSV
+          </button>
+        </div>
+
         {loading ? (
-          <div className="flex min-h-64 items-center justify-center text-sm text-gray-500">
-            <i className="ri-loader-4-line mr-2 animate-spin text-lg" />
-            Loading payment records...
+          <div className="p-12 text-center">
+            <i
+              className="ri-loader-4-line block animate-spin text-[32px] text-(--navy)"
+              aria-hidden="true"
+            />
+            <p className="mt-3 text-[15px] text-(--grey)">
+              Loading payment records...
+            </p>
           </div>
         ) : filteredRecords.length === 0 ? (
-          <div className="flex min-h-64 flex-col items-center justify-center px-4 text-center">
-            <i className="ri-wallet-3-line text-4xl text-gray-300" />
-            <h3 className="mt-3 font-semibold text-gray-800">
+          <div className="p-12 text-center">
+            <i
+              className="ri-wallet-3-line block text-[40px] text-(--navy)"
+              aria-hidden="true"
+            />
+            <p className="mt-3 text-[16px] font-semibold uppercase tracking-[0.02em] text-(--black)">
               {records.length === 0
                 ? "No payment records yet"
                 : "No matching payments"}
-            </h3>
-            <p className="mt-1 max-w-sm text-sm text-gray-500">
+            </p>
+            <p className="mt-1 text-[14px] text-(--grey)">
               {records.length === 0
                 ? "Paystack transactions will appear here when customers make purchases."
-                : "Try another search or payment status filter."}
+                : "Try another search, channel or payment status filter."}
             </p>
           </div>
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-275 text-left">
-                <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+              <table className="w-full min-w-275 text-left text-[14px]">
+                <thead className="bg-white text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                   <tr>
-                    <th className="px-5 py-4 font-semibold">Order</th>
-                    <th className="px-5 py-4 font-semibold">Customer</th>
-                    <th className="px-5 py-4 font-semibold">Reference</th>
-                    <th className="px-5 py-4 font-semibold">Transaction ID</th>
-                    <th className="px-5 py-4 font-semibold">Channel</th>
-                    <th className="px-5 py-4 font-semibold">Amount</th>
-                    <th className="px-5 py-4 font-semibold">Status</th>
-                    <th className="px-5 py-4 font-semibold">Date</th>
+                    <th className="px-5 py-4">Order</th>
+                    <th className="px-5 py-4">Customer</th>
+                    <th className="px-5 py-4">Reference</th>
+                    <th className="px-5 py-4">Channel</th>
+                    <th className="px-5 py-4">Amount</th>
+                    <th className="px-5 py-4">Status</th>
+                    <th className="px-5 py-4">Date</th>
+                    <th className="px-5 py-4 text-center">Actions</th>
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-gray-100">
-                  {filteredRecords.map(({ payment, orderNumber, customerName, customerEmail }) => (
-                    <tr key={payment.id} className="hover:bg-gray-50/70">
-                      <td className="px-5 py-4">
-                        <a
-                          href={`/admin/orders/${payment.orderId}`}
-                          className="font-semibold text-[#0b294d] hover:underline"
-                        >
-                          {orderNumber}
-                        </a>
-                      </td>
+                <tbody className="divide-y divide-(--border)">
+                  {pagedRecords.map((record) => {
+                    const {
+                      payment,
+                      orderNumber,
+                      customerName,
+                      customerEmail,
+                      customerPhone,
+                      orderStatus,
+                    } = record;
+                    const isExpanded = expandedId === payment.id;
+                    const refKey = `ref-${payment.id}`;
+                    const txnKey = `txn-${payment.id}`;
 
-                      <td className="px-5 py-4">
-                        <p className="text-sm font-semibold text-gray-900">
-                          {customerName}
-                        </p>
-                        <p className="mt-1 text-xs text-gray-500">
-                          {customerEmail}
-                        </p>
-                      </td>
+                    return (
+                      <Fragment key={payment.id}>
+                        <tr className={isExpanded ? "bg-white" : ""}>
+                          <td className="px-5 py-4">
+                            <Link
+                              to={`/admin/orders/${payment.orderId}`}
+                              className="text-[15px] font-semibold text-(--navy) hover:underline"
+                            >
+                              {orderNumber}
+                            </Link>
+                          </td>
 
-                      <td className="px-5 py-4">
-                        <span className="font-mono text-xs text-gray-600">
-                          {payment.paystackReference}
-                        </span>
-                      </td>
+                          <td className="px-5 py-4">
+                            <p className="text-[15px] font-semibold text-(--black)">
+                              {customerName}
+                            </p>
+                            <p className="mt-1 text-[12px] text-(--grey)">
+                              {customerEmail}
+                            </p>
+                          </td>
 
-                      <td className="px-5 py-4 font-mono text-xs text-gray-600">
-                        {payment.transactionId || "—"}
-                      </td>
+                          <td className="px-5 py-4">
+                            <span className="inline-block max-w-48 truncate rounded-md border border-(--border) bg-white px-2.5 py-1 align-middle font-mono text-[11px] text-(--grey)">
+                              {payment.paystackReference}
+                            </span>
+                          </td>
 
-                      <td className="px-5 py-4 text-sm text-gray-600">
-                        {payment.channel || "—"}
-                      </td>
+                          <td className="px-5 py-4 capitalize text-(--grey)">
+                            {payment.channel || "—"}
+                          </td>
 
-                      <td className="px-5 py-4 text-sm font-semibold text-gray-900">
-                        {formatMoney(payment.amountPesewas, payment.currency)}
-                      </td>
+                          <td className="whitespace-nowrap px-5 py-4 font-semibold text-(--navy)">
+                            {formatMoney(payment.amountPesewas, payment.currency)}
+                          </td>
 
-                      <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[payment.status]}`}
-                        >
-                          {statusLabels[payment.status]}
-                        </span>
-                      </td>
+                          <td className="px-5 py-4">
+                            <span
+                              className={`inline-block rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] ${statusStyles[payment.status]}`}
+                            >
+                              {statusLabels[payment.status]}
+                            </span>
+                          </td>
 
-                      <td className="px-5 py-4 text-sm text-gray-600">
-                        {formatDate(payment.createdAt)}
-                      </td>
-                    </tr>
-                  ))}
+                          <td className="whitespace-nowrap px-5 py-4 text-(--grey)">
+                            {formatDate(payment.createdAt)}
+                          </td>
+
+                          <td className="px-5 py-4">
+                            <div className="flex items-center justify-center gap-2">
+                              <Link
+                                to={`/admin/orders/${payment.orderId}`}
+                                title="View order"
+                                aria-label={`View order ${orderNumber}`}
+                                className="flex size-9 cursor-pointer items-center justify-center rounded-md border border-(--border) bg-white text-(--navy) transition-colors hover:border-(--navy)"
+                              >
+                                <i className="ri-eye-line text-[18px]" aria-hidden="true" />
+                              </Link>
+
+                              <button
+                                type="button"
+                                title={isExpanded ? "Hide details" : "Show details"}
+                                aria-label={`${isExpanded ? "Hide" : "Show"} details for ${orderNumber}`}
+                                aria-expanded={isExpanded}
+                                onClick={() =>
+                                  setExpandedId(isExpanded ? null : payment.id)
+                                }
+                                className={`flex size-9 cursor-pointer items-center justify-center rounded-md border bg-white text-(--navy) transition-colors ${
+                                  isExpanded
+                                    ? "border-(--navy)"
+                                    : "border-(--border) hover:border-(--navy)"
+                                }`}
+                              >
+                                <i
+                                  className={`ri-arrow-down-s-line text-[20px] transition-transform duration-200 ${
+                                    isExpanded ? "rotate-180" : ""
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+
+                        {isExpanded && (
+                          <tr className="bg-white">
+                            <td colSpan={8} className="px-5 pb-6 pt-1">
+                              <div className="grid grid-cols-1 gap-x-8 gap-y-5 rounded-md border border-(--border) bg-white p-5 sm:grid-cols-2 xl:grid-cols-3">
+                                <DetailItem label="Paystack reference">
+                                  <CopyValue
+                                    value={payment.paystackReference}
+                                    copied={copiedKey === refKey}
+                                    onCopy={() =>
+                                      void copyText(refKey, payment.paystackReference)
+                                    }
+                                  />
+                                </DetailItem>
+
+                                <DetailItem label="Transaction ID">
+                                  {payment.transactionId ? (
+                                    <CopyValue
+                                      value={payment.transactionId}
+                                      copied={copiedKey === txnKey}
+                                      onCopy={() =>
+                                        void copyText(
+                                          txnKey,
+                                          payment.transactionId as string
+                                        )
+                                      }
+                                    />
+                                  ) : (
+                                    <span className="text-[14px] text-(--grey)">
+                                      Not available yet
+                                    </span>
+                                  )}
+                                </DetailItem>
+
+                                <DetailItem label="Order status">
+                                  <span className="text-[14px] font-semibold capitalize text-(--black)">
+                                    {orderStatus}
+                                  </span>
+                                </DetailItem>
+
+                                <DetailItem label="Customer phone">
+                                  {customerPhone ? (
+                                    <a
+                                      href={`tel:${customerPhone}`}
+                                      className="text-[14px] font-semibold text-(--black) transition-colors hover:text-(--navy) hover:underline"
+                                    >
+                                      {customerPhone}
+                                    </a>
+                                  ) : (
+                                    <span className="text-[14px] text-(--grey)">—</span>
+                                  )}
+                                </DetailItem>
+
+                                <DetailItem label="Currency">
+                                  <span className="text-[14px] font-semibold text-(--black)">
+                                    {payment.currency}
+                                  </span>
+                                </DetailItem>
+
+                                <DetailItem label="Created">
+                                  <span className="text-[14px] font-semibold text-(--black)">
+                                    {formatDate(payment.createdAt)}
+                                  </span>
+                                </DetailItem>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
-            <div className="border-t border-gray-100 px-5 py-4 text-xs text-gray-500">
-              Showing {filteredRecords.length} of {records.length} retrieved payment records
+            {/* Footer and pagination */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-(--border) px-5 py-4">
+              <p className="text-[13px] text-(--grey)">
+                Showing {pageStart + 1}–{pageStart + pagedRecords.length} of{" "}
+                {filteredRecords.length} payments
+                {filteredRecords.length !== records.length &&
+                  ` (${records.length} retrieved in total)`}
+              </p>
+
+              {totalPages > 1 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPage(currentPage - 1)}
+                    disabled={currentPage === 1}
+                    aria-label="Previous page"
+                    className="flex size-9 cursor-pointer items-center justify-center rounded-md border border-(--border) bg-white text-(--navy) transition-colors hover:border-(--navy) disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <i className="ri-arrow-left-s-line text-[20px]" aria-hidden="true" />
+                  </button>
+
+                  <span className="min-w-24 text-center text-[12px] font-semibold uppercase tracking-[0.06em] text-(--black)">
+                    Page {currentPage} of {totalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => setPage(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                    aria-label="Next page"
+                    className="flex size-9 cursor-pointer items-center justify-center rounded-md border border-(--border) bg-white text-(--navy) transition-colors hover:border-(--navy) disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <i className="ri-arrow-right-s-line text-[20px]" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </div>
           </>
         )}
       </div>
 
-      <p className="text-xs text-gray-400">
+      <p className="text-[13px] text-(--grey)">
         Revenue and payment statistics on this page are calculated from the
         retrieved records. Only payments marked successful are included in
         revenue.
@@ -337,23 +743,82 @@ const AdminPayments = () => {
   );
 };
 
-const PaymentStat = ({
-  label,
-  value,
-  icon,
-}: {
+type DetailItemProps = {
+  label: string;
+  children: React.ReactNode;
+};
+
+const DetailItem = ({ label, children }: DetailItemProps) => (
+  <div className="min-w-0">
+    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
+      {label}
+    </p>
+    <div className="mt-1.5">{children}</div>
+  </div>
+);
+
+type CopyValueProps = {
+  value: string;
+  copied: boolean;
+  onCopy: () => void;
+};
+
+const CopyValue = ({ value, copied, onCopy }: CopyValueProps) => (
+  <div className="flex items-center gap-2">
+    <span className="min-w-0 break-all rounded-md border border-(--border) bg-white px-2.5 py-1 font-mono text-[12px] text-(--black)">
+      {value}
+    </span>
+
+    <button
+      type="button"
+      onClick={onCopy}
+      title="Copy"
+      aria-label={`Copy ${value}`}
+      className={`flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border bg-white transition-colors ${
+        copied
+          ? "border-emerald-700 text-emerald-700"
+          : "border-(--border) text-(--navy) hover:border-(--navy)"
+      }`}
+    >
+      <i
+        className={`${copied ? "ri-check-line" : "ri-file-copy-line"} text-[16px]`}
+        aria-hidden="true"
+      />
+    </button>
+  </div>
+);
+
+type PaymentStatProps = {
   label: string;
   value: string | number;
   icon: string;
-}) => (
-  <div className="rounded-xl border border-gray-200 bg-white p-5">
-    <div className="flex items-center justify-between">
-      <p className="text-sm text-gray-500">{label}</p>
-      <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-[#0b294d]">
-        <i className={`${icon} text-xl`} />
+  tone: "navy" | "amber" | "emerald";
+};
+
+const toneClasses: Record<PaymentStatProps["tone"], { icon: string; value: string }> = {
+  navy: { icon: "bg-(--navy)/10 text-(--navy)", value: "text-(--navy)" },
+  amber: { icon: "bg-amber-50 text-amber-700", value: "text-amber-700" },
+  emerald: { icon: "bg-emerald-50 text-emerald-800", value: "text-emerald-800" },
+};
+
+const PaymentStat = ({ label, value, icon, tone }: PaymentStatProps) => (
+  <div className="rounded-xl border border-(--border) bg-white p-5 transition-colors duration-300 hover:border-(--navy)/35 sm:p-6">
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
+        {label}
+      </p>
+      <span
+        className={`flex size-10 shrink-0 items-center justify-center rounded-md ${toneClasses[tone].icon}`}
+      >
+        <i className={`${icon} text-[20px]`} aria-hidden="true" />
       </span>
     </div>
-    <p className="mt-4 text-2xl font-bold text-gray-900">{value}</p>
+
+    <h2
+      className={`mt-4 wrap-break-word font-display text-[28px] font-black leading-none tracking-[-0.03em] sm:text-[32px] ${toneClasses[tone].value}`}
+    >
+      {value}
+    </h2>
   </div>
 );
 

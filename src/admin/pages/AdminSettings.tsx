@@ -175,51 +175,74 @@ export default function AdminSettings() {
     }
   };
 
+  const inputClass =
+    "mt-2 h-11 w-full rounded-md border border-(--border) bg-white px-4 text-[15px] font-normal normal-case tracking-normal text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)";
+
+  const labelClass =
+    "block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)";
+
+  const buttonClass =
+    "flex h-11 cursor-pointer items-center gap-2 rounded-md border-[1.5px] border-(--navy) bg-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-white transition-opacity duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
+
+  const toggleClass =
+    "size-5 shrink-0 cursor-pointer accent-(--navy)";
+
+  const pageClass =
+    "-m-5 min-h-[calc(100vh-76px)] space-y-7 bg-white p-5 sm:-m-8 sm:p-8";
+
+  const heading = (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <span className="inline-flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.14em] text-(--black)">
+          <span className="h-px w-8 bg-(--navy)" aria-hidden="true" />
+          Business management
+        </span>
+
+        <h1 className="mt-3 text-[28px] font-semibold uppercase leading-none tracking-[0.01em] text-(--black) sm:text-[34px]">
+          Settings
+        </h1>
+
+        <p className="mt-3 text-[15px] text-(--grey)">
+          Manage your storefront preferences and notification settings.
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onClick={saveSettings}
+        disabled={loading || saving}
+        className={buttonClass}
+      >
+        <i className="ri-save-line text-[16px]" aria-hidden="true" />
+        {saving ? "Saving..." : "Save Changes"}
+      </button>
+    </div>
+  );
+
   if (loading) {
     return (
-      <div className="flex min-h-75 items-center justify-center">
-        <p className="text-sm text-gray-500">
-          Loading settings...
-        </p>
+      <div className={pageClass}>
+        {heading}
+        <div className="rounded-xl border border-(--border) bg-white p-12 text-center">
+          <i
+            className="ri-loader-4-line block animate-spin text-[32px] text-(--navy)"
+            aria-hidden="true"
+          />
+          <p className="mt-3 text-[15px] text-(--grey)">Loading settings...</p>
+        </div>
       </div>
     );
   }
 
-  const inputClass =
-    "mt-2 w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#0b294d]";
-
-  const sectionClass =
-    "rounded-xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6";
-
-  const toggleClass =
-    "h-5 w-5 cursor-pointer accent-[#0b294d]";
-
   return (
-    <div className="space-y-6 pb-10">
+    <div className={pageClass}>
 
       {/* PAGE HEADER */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[#0b294d]">
-            Settings
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Manage your storefront preferences and notification settings.
-          </p>
-        </div>
-
-        <button
-          onClick={saveSettings}
-          disabled={saving}
-          className="rounded-lg bg-[#0b294d] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#153b68] disabled:opacity-50"
-        >
-          {saving ? "Saving..." : "Save Changes"}
-        </button>
-      </div>
+      {heading}
 
       {/* SUCCESS MESSAGE */}
       {message && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+        <div role="status" className="rounded-md border border-emerald-700/30 bg-emerald-50 p-4 text-[14px] text-emerald-800">
           <i className="ri-checkbox-circle-line mr-2" />
           {message}
         </div>
@@ -227,48 +250,47 @@ export default function AdminSettings() {
 
       {/* ERROR MESSAGE */}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div role="alert" className="rounded-md border border-red-700/30 bg-red-50 p-4 text-[14px] text-red-700">
           <i className="ri-error-warning-line mr-2" />
           {error}
         </div>
       )}
 
       {/* STOREFRONT PREFERENCES */}
-      <section className={sectionClass}>
-        <div className="mb-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-[#0b294d]">
-              <i className="ri-store-2-line text-xl" />
-            </div>
-
-            <div>
-              <h2 className="font-bold text-[#0b294d]">
-                Storefront Preferences
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Control your storefront's availability.
-              </p>
-            </div>
+      <section className="overflow-hidden rounded-xl border border-(--border) bg-white">
+        <div className="flex items-center justify-between gap-3 border-b border-(--border) px-5 py-5">
+          <div>
+            <h2 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+              Storefront Preferences
+            </h2>
+            <p className="mt-1 text-[13px] text-(--grey)">
+              Control your storefront's availability.
+            </p>
           </div>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-(--navy)/10 text-(--navy)">
+            <i className="ri-store-2-line text-[20px]" aria-hidden="true" />
+          </span>
         </div>
+
+        <div className="p-5">
 
         {/* STORE AVAILABILITY */}
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold text-gray-800">
+            <p className="text-[15px] font-semibold text-(--black)">
               Store Availability
             </p>
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-[13px] text-(--grey)">
               Allow or temporarily stop customers from placing orders.
             </p>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-3">
             <span
-              className={`text-xs font-semibold ${
+              className={`rounded-md border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] ${
                 settings.storeOpen
-                  ? "text-green-600"
-                  : "text-red-500"
+                  ? "border-emerald-700/30 bg-emerald-50 text-emerald-800"
+                  : "border-red-700/30 bg-red-50 text-red-700"
               }`}
             >
               {settings.storeOpen ? "Open" : "Closed"}
@@ -292,27 +314,28 @@ export default function AdminSettings() {
         </div>
 
         {settings.maintenanceMode && (
-          <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
+          <p className="mt-4 rounded-md border border-amber-700/30 bg-amber-50 p-3 text-[13px] text-amber-700">
             <i className="ri-information-line mr-1" />
             Store availability is locked to Closed while maintenance mode is enabled.
           </p>
         )}
 
-        <div className="my-6 border-t border-gray-100" />
+        <div className="-mx-5 my-5 border-t border-(--border)" />
 
         {/* MAINTENANCE MODE */}
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold text-gray-800">
+            <p className="text-[15px] font-semibold text-(--black)">
               Maintenance Mode
             </p>
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-[13px] text-(--grey)">
               Temporarily restrict public access to your storefront.
             </p>
           </div>
 
           <input
             type="checkbox"
+            aria-label="Maintenance mode"
             checked={settings.maintenanceMode}
             onChange={(e) => {
               const enabled = e.target.checked;
@@ -328,33 +351,33 @@ export default function AdminSettings() {
         </div>
 
         {settings.maintenanceMode && (
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          <div className="mt-4 rounded-md border border-amber-700/30 bg-amber-50 p-3 text-[13px] text-amber-700">
             Maintenance mode is enabled. Your store will automatically remain closed until you turn it back on manually.
           </div>
         )}
+        </div>
       </section>
 
       {/* NOTIFICATIONS */}
-      <section className={sectionClass}>
-        <div className="mb-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-[#0b294d]">
-              <i className="ri-notification-3-line text-xl" />
-            </div>
-
-            <div>
-              <h2 className="font-bold text-[#0b294d]">
-                Notifications
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Choose which business activities should trigger alerts.
-              </p>
-            </div>
+      <section className="overflow-hidden rounded-xl border border-(--border) bg-white">
+        <div className="flex items-center justify-between gap-3 border-b border-(--border) px-5 py-5">
+          <div>
+            <h2 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+              Notifications
+            </h2>
+            <p className="mt-1 text-[13px] text-(--grey)">
+              Choose which business activities should trigger alerts.
+            </p>
           </div>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-(--navy)/10 text-(--navy)">
+            <i className="ri-notification-3-line text-[20px]" aria-hidden="true" />
+          </span>
         </div>
 
+        <div className="p-5">
+
         {/* LOW STOCK THRESHOLD */}
-        <label className="block max-w-sm text-sm font-medium text-gray-700">
+        <label className={`max-w-sm ${labelClass}`}>
           Low Stock Threshold
 
           <input
@@ -374,12 +397,12 @@ export default function AdminSettings() {
             }
           />
 
-          <span className="mt-2 block text-xs font-normal text-gray-400">
+          <span className="mt-2 block text-[13px] font-normal normal-case tracking-normal text-(--grey)">
             Stock at or below this quantity will be considered low.
           </span>
         </label>
 
-        <div className="mt-6 space-y-5">
+        <div className="-mx-5 -mb-5 mt-5 divide-y divide-(--border) border-t border-(--border)">
           {(
             [
               [
@@ -404,17 +427,19 @@ export default function AdminSettings() {
           ).map(([key, title, description, icon]) => (
             <div
               key={key}
-              className="flex items-center justify-between gap-4"
+              className="flex items-center justify-between gap-4 px-5 py-4"
             >
               <div className="flex items-start gap-3">
-                <i className={`${icon} mt-1 text-lg text-gray-400`} />
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-(--border) bg-white text-(--navy)">
+                  <i className={`${icon} text-[18px]`} aria-hidden="true" />
+                </span>
 
                 <div>
-                  <p className="text-sm font-semibold text-gray-800">
+                  <p className="text-[15px] font-semibold text-(--black)">
                     {title}
                   </p>
 
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-[13px] text-(--grey)">
                     {description}
                   </p>
                 </div>
@@ -422,6 +447,7 @@ export default function AdminSettings() {
 
               <input
                 type="checkbox"
+                aria-label={title}
                 checked={settings.notificationSettings[key]}
                 onChange={(e) =>
                   updateNotification(key, e.target.checked)
@@ -431,43 +457,43 @@ export default function AdminSettings() {
             </div>
           ))}
         </div>
+        </div>
       </section>
 
       {/* CHANGE ADMIN PASSWORD */}
-      <section className={sectionClass}>
-        <div className="mb-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-[#0b294d]">
-              <i className="ri-lock-password-line text-xl" />
-            </div>
-
-            <div>
-              <h2 className="font-bold text-[#0b294d]">
-                Change Admin Password
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Update your administrator account password.
-              </p>
-            </div>
+      <section className="overflow-hidden rounded-xl border border-(--border) bg-white">
+        <div className="flex items-center justify-between gap-3 border-b border-(--border) px-5 py-5">
+          <div>
+            <h2 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+              Change Admin Password
+            </h2>
+            <p className="mt-1 text-[13px] text-(--grey)">
+              Update your administrator account password.
+            </p>
           </div>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-(--navy)/10 text-(--navy)">
+            <i className="ri-lock-password-line text-[20px]" aria-hidden="true" />
+          </span>
         </div>
 
+        <div className="p-5">
+
         {passwordMessage && (
-          <div className="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+          <div className="mb-5 rounded-md border border-emerald-700/30 bg-emerald-50 p-4 text-[14px] text-emerald-800">
             <i className="ri-checkbox-circle-line mr-2" />
             {passwordMessage}
           </div>
         )}
 
         {passwordError && (
-          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div className="mb-5 rounded-md border border-red-700/30 bg-red-50 p-4 text-[14px] text-red-700">
             <i className="ri-error-warning-line mr-2" />
             {passwordError}
           </div>
         )}
 
         <form onSubmit={changePassword} className="max-w-lg space-y-4">
-          <label className="block text-sm font-medium text-gray-700">
+          <label className={labelClass}>
             Current Password
             <input
               type="password"
@@ -480,7 +506,7 @@ export default function AdminSettings() {
             />
           </label>
 
-          <label className="block text-sm font-medium text-gray-700">
+          <label className={labelClass}>
             New Password
             <input
               type="password"
@@ -494,7 +520,7 @@ export default function AdminSettings() {
             />
           </label>
 
-          <label className="block text-sm font-medium text-gray-700">
+          <label className={labelClass}>
             Confirm New Password
             <input
               type="password"
@@ -508,27 +534,30 @@ export default function AdminSettings() {
             />
           </label>
 
-          <p className="text-xs text-gray-400">
+          <p className="text-[13px] text-(--grey)">
             Your new password must contain at least 8 characters.
           </p>
 
           <button
             type="submit"
             disabled={passwordLoading}
-            className="rounded-lg bg-[#0b294d] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#153b68] disabled:cursor-not-allowed disabled:opacity-50"
+            className={buttonClass}
           >
             {passwordLoading ? "Updating Password..." : "Update Password"}
           </button>
         </form>
+        </div>
       </section>
 
       {/* SAVE BUTTON */}
       <div className="flex justify-end">
         <button
+          type="button"
           onClick={saveSettings}
           disabled={saving}
-          className="rounded-lg bg-[#0b294d] px-8 py-3 text-sm font-semibold text-white transition hover:bg-[#153b68] disabled:opacity-50"
+          className={buttonClass}
         >
+          <i className="ri-save-line text-[16px]" aria-hidden="true" />
           {saving ? "Saving..." : "Save All Settings"}
         </button>
       </div>

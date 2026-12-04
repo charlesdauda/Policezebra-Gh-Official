@@ -1,4 +1,3 @@
-
 import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAdminAuth } from "../context/useAdminAuth";
@@ -20,10 +19,13 @@ const AdminLogin = () => {
 
   if (loading) {
     return (
-      <div className="flex h-dvh items-center justify-center overflow-hidden bg-[#f7f5f0]">
+      <div className="flex min-h-dvh items-center justify-center bg-(--ivory)">
         <div className="text-center">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#0b294d] border-t-transparent" />
-          <p className="mt-4 text-sm text-gray-500">
+          <i
+            className="ri-loader-4-line block animate-spin text-[32px] text-(--navy)"
+            aria-hidden="true"
+          />
+          <p className="mt-3 text-[15px] text-(--grey)">
             Checking administrator session...
           </p>
         </div>
@@ -54,66 +56,75 @@ const AdminLogin = () => {
     }
   };
 
-  return (
-    <main className="grid h-dvh grid-cols-1 overflow-hidden bg-[#f7f5f0] lg:grid-cols-2">
-      {/* Brand panel */}
-      <section className="relative hidden h-full min-h-0 flex-col justify-between overflow-hidden bg-[#0b294d] p-12 text-white lg:flex xl:p-16">
-        <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full border border-white/10" />
-        <div className="absolute -bottom-40 -left-32 h-125 w-125 rounded-full border border-white/10" />
+  const inputClass =
+    "h-11 w-full rounded-md border border-(--border) bg-(--white) pl-11 text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)";
 
-        <div className="relative z-10">
-          <p className="text-sm font-bold tracking-[0.25em]">
-            POLICE ZEBRA
+  return (
+    <main className="grid min-h-dvh bg-(--white) lg:grid-cols-[1fr_1.1fr]">
+      {/* Brand panel (desktop only), fixed to the screen height */}
+      <section className="relative hidden flex-col justify-between overflow-hidden bg-(--navy) p-12 text-(--white) lg:sticky lg:top-0 lg:flex lg:h-dvh xl:p-16">
+        <span
+          className="pointer-events-none absolute -right-24 -top-24 size-120 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.12),transparent_70%)]"
+          aria-hidden="true"
+        />
+        <span
+          className="pointer-events-none absolute -bottom-40 left-1/4 size-120 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.06),transparent_70%)]"
+          aria-hidden="true"
+        />
+
+        <div className="relative">
+          <p className="text-[14px] font-bold uppercase tracking-[0.25em]">
+            Police Zebra
           </p>
-          <p className="mt-1 text-[10px] tracking-[0.28em] text-[#b9a98a]">
-            STORE MANAGEMENT
+          <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.28em] text-white/60">
+            Store management
           </p>
         </div>
 
-        <div className="relative z-10 max-w-lg">
-          <h1 className="text-5xl font-semibold leading-tight tracking-tight xl:text-6xl">
-            Manage your store.
-            <span className="mt-2 block text-[#b9a98a]">
-              Your way.
+        <div className="relative pb-10 xl:pb-16">
+          <h1 className="flex flex-col font-display text-[clamp(40px,4.2vw,64px)] leading-[0.95] tracking-[-0.045em] lowercase">
+            <span className="font-extrabold text-transparent [-webkit-text-stroke:2px_var(--white)]">
+              manage your
             </span>
+            <span className="font-extrabold text-(--white)">store your way</span>
           </h1>
 
-          <p className="mt-7 max-w-md text-base leading-8 text-white/65">
-            Your central workspace for managing products, inventory,
-            orders, customers and the entire Police Zebra shopping
-            experience.
+          <p className="mt-5 max-w-md text-lg leading-normal text-white/75">
+            Your central workspace for managing products, inventory, orders,
+            customers and the entire Police Zebra shopping experience.
           </p>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between border-t border-white/15 pt-6 text-xs text-white/45">
-          <span>POLICE ZEBRA</span>
-          <span>STORE MANAGEMENT PORTAL</span>
+        <div className="relative flex items-center justify-between border-t border-white/15 pt-6 text-[12px] font-semibold uppercase tracking-widest text-white/60">
+          <span>Police Zebra</span>
+          <span>Store management portal</span>
         </div>
       </section>
 
       {/* Login panel */}
-      <section className="flex h-full min-h-0 items-center justify-center overflow-hidden px-6 py-4 sm:px-12 sm:py-6">
-        <div className="w-full max-w-107.5">
-
-          {/* Centered Police Zebra logo */}
-          <div className="mb-4 flex justify-center">
+      <section className="flex min-h-dvh items-center justify-center px-5 py-8 sm:px-10">
+        <div className="w-full max-w-md">
+          {/* Logo */}
+          <div className="mb-6 flex justify-center">
             <img
               src={logo}
               alt="Police Zebra"
-              className="h-20 w-auto object-contain sm:h-24"
+              className="h-16 w-auto object-contain sm:h-20"
             />
           </div>
 
-          <div className="mb-6 text-center">
-            <p className="mb-2 text-xs font-semibold tracking-[0.25em] text-[#080808]">
-              ADMINISTRATOR ACCESS
-            </p>
+          <div className="mb-7 text-center">
+            <span className="inline-flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.14em] text-(--black)">
+              <span className="h-px w-8 bg-(--navy)" aria-hidden="true" />
+              Administrator access
+              <span className="h-px w-8 bg-(--navy)" aria-hidden="true" />
+            </span>
 
-            <h2 className="text-2xl font-semibold tracking-tight text-[#0b294d] sm:text-3xl">
+            <h2 className="mt-3 text-[28px] font-semibold uppercase leading-none tracking-[0.01em] text-(--black) sm:text-[34px]">
               Welcome back
             </h2>
 
-            <p className="mt-2 text-sm leading-5 text-gray-500">
+            <p className="mt-3 text-[15px] leading-normal text-(--grey)">
               Sign in to access your Police Zebra management dashboard.
             </p>
           </div>
@@ -122,13 +133,16 @@ const AdminLogin = () => {
             <div>
               <label
                 htmlFor="admin-email"
-                className="mb-1 block text-sm font-medium text-[#0b294d]"
+                className="text-[14px] font-medium text-(--black)"
               >
                 Email address
               </label>
 
-              <div className="relative">
-                <i className="ri-mail-line absolute left-4 top-1/2 -translate-y-1/2 text-lg text-gray-400" />
+              <div className="relative mt-1.5">
+                <i
+                  className="ri-mail-line pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[18px] text-(--grey)"
+                  aria-hidden="true"
+                />
 
                 <input
                   id="admin-email"
@@ -138,7 +152,7 @@ const AdminLogin = () => {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="Enter administrator email"
-                  className="h-12 w-full rounded-lg border border-gray-200 bg-white pl-12 pr-4 text-sm outline-none transition focus:border-[#0b294d] focus:ring-2 focus:ring-[#0b294d]/10"
+                  className={`${inputClass} pr-4`}
                 />
               </div>
             </div>
@@ -146,13 +160,16 @@ const AdminLogin = () => {
             <div>
               <label
                 htmlFor="admin-password"
-                className="mb-1 block text-sm font-medium text-[#0b294d]"
+                className="text-[14px] font-medium text-(--black)"
               >
                 Password
               </label>
 
-              <div className="relative">
-                <i className="ri-lock-line absolute left-4 top-1/2 -translate-y-1/2 text-lg text-gray-400" />
+              <div className="relative mt-1.5">
+                <i
+                  className="ri-lock-line pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[18px] text-(--grey)"
+                  aria-hidden="true"
+                />
 
                 <input
                   id="admin-password"
@@ -162,16 +179,19 @@ const AdminLogin = () => {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"
-                  className="h-12 w-full rounded-lg border border-gray-200 bg-white pl-12 pr-12 text-sm outline-none transition focus:border-[#0b294d] focus:ring-2 focus:ring-[#0b294d]/10"
+                  className={`${inputClass} pr-12`}
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowPassword((previous) => !previous)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-lg text-gray-400 hover:text-[#0b294d]"
+                  className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center text-[20px] text-(--grey) transition-colors hover:text-(--navy)"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
-                  <i className={showPassword ? "ri-eye-off-line" : "ri-eye-line"} />
+                  <i
+                    className={showPassword ? "ri-eye-off-line" : "ri-eye-line"}
+                    aria-hidden="true"
+                  />
                 </button>
               </div>
             </div>
@@ -179,9 +199,12 @@ const AdminLogin = () => {
             {error && (
               <div
                 role="alert"
-                className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                className="flex items-start gap-3 rounded-md border border-red-700/30 bg-red-50 p-4 text-[14px] leading-normal text-red-700"
               >
-                <i className="ri-error-warning-line mt-0.5 text-lg" />
+                <i
+                  className="ri-error-warning-line mt-0.5 text-[18px]"
+                  aria-hidden="true"
+                />
                 <span>{error}</span>
               </div>
             )}
@@ -189,32 +212,38 @@ const AdminLogin = () => {
             <button
               type="submit"
               disabled={submitting}
-              className="flex h-12 w-full items-center justify-center gap-3 rounded-lg bg-[#0b294d] px-5 text-sm font-semibold text-white transition hover:bg-[#123b68] disabled:cursor-not-allowed disabled:opacity-60"
+              className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-md bg-(--navy) px-4 text-[15px] font-semibold uppercase tracking-[0.06em] text-(--white) transition-colors hover:bg-[#061a33] disabled:cursor-wait disabled:opacity-70"
             >
               {submitting ? (
                 <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  <i
+                    className="ri-loader-4-line animate-spin text-xl"
+                    aria-hidden="true"
+                  />
                   Signing in...
                 </>
               ) : (
                 <>
                   Sign in to dashboard
-                  <i className="ri-arrow-right-line text-lg" />
+                  <i
+                    className="ri-arrow-right-line transition-transform duration-200 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
                 </>
               )}
             </button>
           </form>
 
-          <div className="mt-6 border-t border-gray-200 pt-4 text-center">
+          <div className="mt-7 border-t border-(--border) pt-5 text-center">
             <a
               href="/"
-              className="text-sm text-gray-500 transition hover:text-[#0b294d]"
+              className="inline-flex items-center gap-2 text-[14px] font-semibold text-(--grey) transition-colors hover:text-(--navy)"
             >
-              <i className="ri-arrow-left-line mr-2" />
+              <i className="ri-arrow-left-line" aria-hidden="true" />
               Return to Police Zebra store
             </a>
 
-            <p className="mt-4 text-[11px] tracking-wide text-gray-400">
+            <p className="mt-4 text-[12px] text-(--grey)">
               © {new Date().getFullYear()} Police Zebra. All rights reserved.
             </p>
           </div>

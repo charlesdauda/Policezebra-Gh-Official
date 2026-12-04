@@ -293,51 +293,56 @@ export default function AdminAddProduct() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-7">
+    <div className="-m-5 min-h-[calc(100vh-76px)] space-y-7 bg-white p-5 sm:-m-8 sm:p-8">
       <div>
         <button
           type="button"
           onClick={() => navigate("/admin/products")}
-          className="mb-4 flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-[#0b294d]"
+          className="mb-5 flex cursor-pointer items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-(--grey) transition-colors hover:text-(--navy)"
         >
-          <i className="ri-arrow-left-line" />
+          <i className="ri-arrow-left-line text-[16px]" aria-hidden="true" />
           Back to Products
         </button>
 
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a98a]">
+        <span className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.14em] text-(--black)">
+          <span className="h-px w-8 bg-(--navy)" aria-hidden="true" />
           Store catalogue
-        </p>
+        </span>
 
-        <h1 className="mt-2 text-2xl font-bold text-[#0b294d]">
+        <h1 className="mt-3 text-[28px] font-semibold uppercase leading-none tracking-[0.01em] text-(--black) sm:text-[34px]">
           Add New Product
         </h1>
 
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-3 text-[15px] text-(--grey)">
           Add product details, colours, sizes and stock quantities.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div role="alert" className="rounded-md border border-red-700/30 bg-red-50 p-4 text-[14px] text-red-700">
           {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Product information */}
-        <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-          <div className="mb-6">
-            <h2 className="font-bold text-[#0b294d]">
-              Product Information
-            </h2>
-            <p className="mt-1 text-sm text-gray-400">
-              Enter the basic details of your product.
-            </p>
+        <section className="overflow-hidden rounded-xl border border-(--border) bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border) px-5 py-5">
+            <div>
+              <h2 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+                Product Information
+              </h2>
+              <p className="mt-1 text-[13px] text-(--grey)">
+                Enter the basic details of your product.
+              </p>
+            </div>
           </div>
+
+          <div className="p-5">
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                 Product Name *
               </label>
               <input
@@ -345,12 +350,12 @@ export default function AdminAddProduct() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Classic Oversized Hoodie"
-                className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#0b294d]"
+                className="w-full px-4 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
               />
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                 Category *
               </label>
               <input
@@ -358,12 +363,12 @@ export default function AdminAddProduct() {
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 placeholder="e.g. Hoodies, T-Shirts, Shoes"
-                className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#0b294d]"
+                className="w-full px-4 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
               />
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                 Selling Price (GH₵) *
               </label>
               <input
@@ -374,18 +379,18 @@ export default function AdminAddProduct() {
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="250.00"
-                className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#0b294d]"
+                className="w-full px-4 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
               />
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                 Product Status
               </label>
               <select
                 value={active ? "active" : "inactive"}
                 onChange={(e) => setActive(e.target.value === "active")}
-                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#0b294d]"
+                className="w-full cursor-pointer px-4 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
               >
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
@@ -393,7 +398,7 @@ export default function AdminAddProduct() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-gray-700">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                 Product Description
               </label>
               <textarea
@@ -401,21 +406,30 @@ export default function AdminAddProduct() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe the product..."
-                className="w-full resize-y rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#0b294d]"
+                className="w-full resize-y px-4 py-3 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
               />
             </div>
+          </div>
           </div>
         </section>
 
         {/* Product image */}
-        <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 className="font-bold text-[#0b294d]">Product Image</h2>
-          <p className="mt-1 text-sm text-gray-400">
-            JPG, PNG, WebP or AVIF. Maximum size: 5 MB.
-          </p>
+        <section className="overflow-hidden rounded-xl border border-(--border) bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border) px-5 py-5">
+            <div>
+              <h2 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+                Product Image
+              </h2>
+              <p className="mt-1 text-[13px] text-(--grey)">
+                JPG, PNG, WebP or AVIF. Maximum size: 5 MB.
+              </p>
+            </div>
+          </div>
 
-          <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center">
-            <div className="flex h-48 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-gray-300 bg-[#faf9f6]">
+          <div className="p-5">
+
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            <div className="flex h-48 w-40 shrink-0 items-center justify-center overflow-hidden rounded-md border border-dashed border-(--border) bg-white">
               {imagePreview ? (
                 <img
                   src={imagePreview}
@@ -423,7 +437,7 @@ export default function AdminAddProduct() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="text-center text-gray-400">
+                <div className="text-center text-(--grey)">
                   <i className="ri-image-add-line text-4xl" />
                   <p className="mt-2 text-xs">Image preview</p>
                 </div>
@@ -431,7 +445,7 @@ export default function AdminAddProduct() {
             </div>
 
             <div>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#0b294d] px-5 py-3 text-sm font-semibold text-white hover:bg-[#153b68]">
+              <label className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-(--navy) bg-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">
                 <i className="ri-upload-2-line" />
                 Choose Image
                 <input
@@ -444,7 +458,7 @@ export default function AdminAddProduct() {
 
               {image && (
                 <div className="mt-3">
-                  <p className="text-sm font-medium text-gray-700">
+                  <p className="text-[14px] font-semibold text-(--black)">
                     {image.name}
                   </p>
                   <button
@@ -453,50 +467,52 @@ export default function AdminAddProduct() {
                       setImage(null);
                       setImagePreview("");
                     }}
-                    className="mt-1 text-xs font-semibold text-red-600"
+                    className="mt-1 cursor-pointer text-[11px] font-semibold uppercase tracking-[0.06em] text-red-700 hover:underline"
                   >
                     Remove image
                   </button>
                 </div>
               )}
 
-              <p className="mt-3 text-xs text-gray-400">
+              <p className="mt-3 text-[13px] text-(--grey)">
                 Your image will be stored securely in Cloudinary.
               </p>
             </div>
           </div>
+          </div>
         </section>
 
         {/* Colours and sizes */}
-        <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <section className="overflow-hidden rounded-xl border border-(--border) bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border) px-5 py-5">
             <div>
-              <h2 className="font-bold text-[#0b294d]">
-                Colours, Sizes & Inventory
+              <h2 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+                Colours, Sizes &amp; Inventory
               </h2>
-              <p className="mt-1 text-sm text-gray-400">
+              <p className="mt-1 text-[13px] text-(--grey)">
                 Add each colour once, then select all its available sizes.
               </p>
             </div>
-
             <button
               type="button"
               onClick={addColor}
-              className="flex items-center gap-2 rounded-lg border border-[#0b294d] px-4 py-2.5 text-sm font-semibold text-[#0b294d] hover:bg-[#f4f0e8]"
+              className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-(--navy) bg-white px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--navy) transition-colors hover:bg-(--navy) hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <i className="ri-add-line" />
+              <i className="ri-add-line text-[16px]" aria-hidden="true" />
               Add Colour
             </button>
           </div>
 
-          <div className="mt-6 space-y-5">
+          <div className="p-5">
+
+          <div className="space-y-5">
             {colorGroups.map((group, index) => (
               <div
                 key={group.id}
-                className="rounded-xl border border-gray-200 bg-[#faf9f6] p-4 sm:p-5"
+                className="rounded-md border border-(--border) bg-white p-4 sm:p-5"
               >
                 <div className="mb-5 flex items-center justify-between gap-3">
-                  <p className="font-bold text-[#0b294d]">
+                  <p className="text-[15px] font-semibold uppercase text-(--black)">
                     Colour {index + 1}
                   </p>
 
@@ -504,7 +520,7 @@ export default function AdminAddProduct() {
                     type="button"
                     disabled={colorGroups.length === 1}
                     onClick={() => removeColor(group.id)}
-                    className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-30"
+                    className="cursor-pointer text-[11px] font-semibold uppercase tracking-[0.06em] text-red-700 hover:underline disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     <i className="ri-delete-bin-line mr-1" />
                     Remove Colour
@@ -512,7 +528,7 @@ export default function AdminAddProduct() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                  <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                     Colour Name *
                   </label>
                   <input
@@ -522,12 +538,12 @@ export default function AdminAddProduct() {
                       updateColor(group.id, e.target.value)
                     }
                     placeholder="e.g. Black"
-                    className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#0b294d] sm:max-w-md"
+                    className="w-full px-4 sm:max-w-md h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
                   />
                 </div>
 
                 <div className="mt-6">
-                  <label className="mb-3 block text-sm font-medium text-gray-700">
+                  <label className="mb-3 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                     Select Available Sizes *
                   </label>
 
@@ -542,10 +558,10 @@ export default function AdminAddProduct() {
                           key={size}
                           type="button"
                           onClick={() => toggleSize(group.id, size)}
-                          className={`rounded-lg border px-4 py-2 text-sm font-semibold transition ${
+                          className={`cursor-pointer rounded-md border px-4 py-2 text-[13px] font-semibold transition-colors ${
                             selected
-                              ? "border-[#0b294d] bg-[#0b294d] text-white"
-                              : "border-gray-200 bg-white text-gray-600 hover:border-[#0b294d]"
+                              ? "border-(--navy) bg-(--navy) text-white"
+                              : "border-(--border) bg-white text-(--grey) hover:border-(--navy) hover:text-(--navy)"
                           }`}
                         >
                           {selected && (
@@ -558,7 +574,7 @@ export default function AdminAddProduct() {
                   </div>
 
                   <div className="mt-5">
-                    <label className="mb-2 block text-sm font-medium text-gray-700">
+                    <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                       Add a Custom Size
                     </label>
 
@@ -578,13 +594,13 @@ export default function AdminAddProduct() {
                           }
                         }}
                         placeholder="e.g. 47, 3XL, Free Size"
-                        className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0b294d]"
+                        className="min-w-0 flex-1 px-3 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
                       />
 
                       <button
                         type="button"
                         onClick={() => addCustomSize(group.id)}
-                        className="rounded-lg bg-[#0b294d] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#153b68]"
+                        className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-(--navy) bg-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Add
                       </button>
@@ -593,8 +609,8 @@ export default function AdminAddProduct() {
                 </div>
 
                 {group.sizes.length > 0 && (
-                  <div className="mt-6 border-t border-gray-200 pt-5">
-                    <h3 className="mb-3 text-sm font-bold text-[#0b294d]">
+                  <div className="mt-6 border-t border-(--border) pt-5">
+                    <h3 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--black)">
                       Stock Quantities — {group.color || "This Colour"}
                     </h3>
 
@@ -602,17 +618,17 @@ export default function AdminAddProduct() {
                       {group.sizes.map((item) => (
                         <div
                           key={item.size}
-                          className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-3"
+                          className="flex items-center gap-3 rounded-md border border-(--border) bg-white p-3"
                         >
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs text-gray-400">Size</p>
-                            <p className="font-bold text-[#0b294d]">
+                            <p className="text-[12px] text-(--grey)">Size</p>
+                            <p className="text-[15px] font-semibold uppercase text-(--black)">
                               {item.size}
                             </p>
                           </div>
 
                           <div className="w-24">
-                            <label className="mb-1 block text-xs text-gray-500">
+                            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                               Quantity
                             </label>
                             <input
@@ -629,7 +645,7 @@ export default function AdminAddProduct() {
                                   e.target.value
                                 )
                               }
-                              className="w-full rounded-lg border border-gray-200 px-2 py-2 text-sm outline-none focus:border-[#0b294d]"
+                              className="w-full px-2 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
                             />
                           </div>
 
@@ -639,7 +655,7 @@ export default function AdminAddProduct() {
                               toggleSize(group.id, item.size)
                             }
                             title={`Remove size ${item.size}`}
-                            className="mt-4 text-gray-400 hover:text-red-600"
+                            className="mt-4 cursor-pointer text-(--grey) hover:text-red-700"
                           >
                             <i className="ri-close-circle-line text-lg" />
                           </button>
@@ -650,7 +666,7 @@ export default function AdminAddProduct() {
                 )}
 
                 {group.sizes.length === 0 && (
-                  <p className="mt-4 text-xs text-gray-400">
+                  <p className="mt-4 text-[13px] text-(--grey)">
                     No sizes selected yet.
                   </p>
                 )}
@@ -658,10 +674,11 @@ export default function AdminAddProduct() {
             ))}
           </div>
 
-          <p className="mt-5 text-xs leading-5 text-gray-400">
+          <p className="mt-5 text-[13px] leading-5 text-(--grey)">
             Each selected colour and size combination will receive its own
             automatically generated SKU and stock record.
           </p>
+          </div>
         </section>
 
         {/* Actions */}
@@ -670,7 +687,7 @@ export default function AdminAddProduct() {
             type="button"
             onClick={() => navigate("/admin/products")}
             disabled={saving}
-            className="rounded-lg border border-gray-200 bg-white px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+            className="flex h-11 cursor-pointer items-center justify-center rounded-md border border-(--border) bg-white px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--grey) transition-colors hover:border-(--navy) hover:text-(--navy) disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
           </button>
@@ -678,7 +695,7 @@ export default function AdminAddProduct() {
           <button
             type="submit"
             disabled={saving}
-            className="flex items-center gap-2 rounded-lg bg-[#0b294d] px-6 py-3 text-sm font-semibold text-white hover:bg-[#153b68] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-(--navy) bg-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? (
               <>

@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminRequest } from "../services/api";
 
@@ -87,6 +86,33 @@ const AdminInventory = () => {
     };
   }, [inventory, lowStockThreshold]);
 
+  const matchesStockFilter = useCallback(
+    (quantity: number, value: StockFilter) => {
+      if (value === "in-stock") return quantity > lowStockThreshold;
+      if (value === "low-stock")
+        return quantity > 0 && quantity <= lowStockThreshold;
+      if (value === "out-of-stock") return quantity === 0;
+      return true;
+    },
+    [lowStockThreshold]
+  );
+
+  const filterCounts = useMemo(
+    () => ({
+      all: inventory.length,
+      "in-stock": inventory.filter(({ variant }) =>
+        matchesStockFilter(variant.stockQuantity, "in-stock")
+      ).length,
+      "low-stock": inventory.filter(({ variant }) =>
+        matchesStockFilter(variant.stockQuantity, "low-stock")
+      ).length,
+      "out-of-stock": inventory.filter(({ variant }) =>
+        matchesStockFilter(variant.stockQuantity, "out-of-stock")
+      ).length,
+    }),
+    [inventory, matchesStockFilter]
+  );
+
   const filteredInventory = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -98,24 +124,12 @@ const AdminInventory = () => {
         variant.color.toLowerCase().includes(query) ||
         variant.size.toLowerCase().includes(query);
 
-      let matchesFilter = true;
-
-      if (filter === "in-stock") {
-        matchesFilter = variant.stockQuantity > lowStockThreshold;
-      } else if (filter === "low-stock") {
-        matchesFilter =
-          variant.stockQuantity > 0 &&
-          variant.stockQuantity <= lowStockThreshold;
-      } else if (filter === "out-of-stock") {
-        matchesFilter = variant.stockQuantity === 0;
-      }
-
-      return matchesSearch && matchesFilter;
+      return matchesSearch && matchesStockFilter(variant.stockQuantity, filter);
     });
-  }, [inventory, search, filter, lowStockThreshold]);
+  }, [inventory, search, filter, matchesStockFilter]);
 
   const updateStock = async (variantId: string) => {
-    const value = stockValues[variantId];
+    const value = stockValues[variantId] ?? "";
     const stockQuantity = Number(value);
 
     if (
@@ -169,20 +183,20 @@ const AdminInventory = () => {
     if (quantity === 0) {
       return {
         label: "Out of stock",
-        className: "bg-red-50 text-red-700",
+        className: "border border-red-700/30 bg-red-50 text-red-700",
       };
     }
 
     if (quantity <= lowStockThreshold) {
       return {
         label: "Low stock",
-        className: "bg-amber-50 text-amber-700",
+        className: "border border-amber-700/30 bg-amber-50 text-amber-700",
       };
     }
 
     return {
       label: "In stock",
-      className: "bg-green-50 text-green-700",
+      className: "border border-emerald-700/30 bg-emerald-50 text-emerald-800",
     };
   };
 
@@ -194,14 +208,20 @@ const AdminInventory = () => {
   ];
 
   return (
-    <div className="space-y-7">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="-m-5 min-h-[calc(100vh-76px)] space-y-7 bg-white p-5 sm:-m-8 sm:p-8">
+      {/* Heading */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-gray-500">Store management</p>
-          <h1 className="mt-1 text-2xl font-bold text-[#0b294d]">
+          <span className="inline-flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.14em] text-(--black)">
+            <span className="h-px w-8 bg-(--navy)" aria-hidden="true" />
+            Store management
+          </span>
+
+          <h1 className="mt-3 text-[28px] font-semibold uppercase leading-none tracking-[0.01em] text-(--black) sm:text-[34px]">
             Inventory
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+
+          <p className="mt-3 text-[15px] text-(--grey)">
             Monitor product variations, stock levels and SKUs.
           </p>
         </div>
@@ -209,109 +229,151 @@ const AdminInventory = () => {
         <button
           type="button"
           onClick={() => void loadInventory()}
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+          disabled={loading || updatingId !== null}
+          className="flex h-11 cursor-pointer items-center gap-2 rounded-md border-[1.5px] border-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--navy) transition-colors duration-200 hover:bg-(--navy) hover:text-(--white) disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <i className="ri-refresh-line" />
-          Refresh inventory
+          <i
+            className={`ri-refresh-line text-[16px] ${loading ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          Refresh
         </button>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
+      {/* Success */}
       {success && (
-        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-          {success}
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-md border border-emerald-700/30 bg-emerald-50 p-4 text-[14px] leading-normal text-emerald-800"
+        >
+          <i className="ri-checkbox-circle-line mt-0.5 text-[18px]" aria-hidden="true" />
+          <span>{success}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Error */}
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-md border border-red-700/30 bg-red-50 p-4 text-[14px] leading-normal text-red-700"
+        >
+          <i className="ri-error-warning-line mt-0.5 text-[18px]" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Summary */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
         <StatCard
           label="Active variants"
           value={stats.variants}
           icon="ri-stack-line"
-          iconClass="bg-blue-50 text-blue-700"
+          tone="navy"
         />
         <StatCard
-          label="Total available units"
+          label="Total units"
           value={stats.units.toLocaleString()}
           icon="ri-archive-line"
-          iconClass="bg-purple-50 text-purple-700"
+          tone="navy"
         />
         <StatCard
           label="Low stock"
           value={stats.lowStock}
           icon="ri-alert-line"
-          iconClass="bg-amber-50 text-amber-700"
+          tone="amber"
         />
         <StatCard
           label="Out of stock"
           value={stats.outOfStock}
           icon="ri-error-warning-line"
-          iconClass="bg-red-50 text-red-700"
+          tone="red"
         />
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white">
-        <div className="space-y-4 border-b border-gray-100 p-4 sm:p-5">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold text-gray-900">
-                Product inventory
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Low stock means {lowStockThreshold} units or fewer.
-              </p>
-            </div>
+      {/* Search and filters */}
+      <div className="space-y-4 rounded-xl border border-(--border) bg-(--white) p-4">
+        <div className="relative">
+          <i
+            className="ri-search-line pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[18px] text-(--grey)"
+            aria-hidden="true"
+          />
 
-            <div className="relative w-full lg:max-w-sm">
-              <i className="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search product, colour, size or SKU..."
-                className="w-full rounded-lg border border-gray-200 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-[#0b294d]"
-              />
-            </div>
-          </div>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search product, colour, size or SKU..."
+            aria-label="Search inventory"
+            className="h-11 w-full rounded-md border border-(--border) bg-(--white) pl-11 pr-4 text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
+          />
+        </div>
 
-          <div className="flex flex-wrap gap-2">
-            {filterOptions.map((option) => (
+        <div className="flex flex-wrap gap-2">
+          {filterOptions.map((option) => {
+            const isActive = filter === option.value;
+
+            return (
               <button
                 key={option.value}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => setFilter(option.value)}
-                className={`rounded-full px-3.5 py-2 text-xs font-semibold transition ${
-                  filter === option.value
-                    ? "bg-[#0b294d] text-white"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                className={`flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3.5 text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors duration-200 ${
+                  isActive
+                    ? "border-(--navy) bg-(--navy) text-(--white)"
+                    : "border-(--border) bg-(--white) text-(--grey) hover:border-(--navy) hover:text-(--navy)"
                 }`}
               >
                 {option.label}
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] ${
+                    isActive
+                      ? "bg-(--white)/20 text-(--white)"
+                      : "bg-(--ivory) text-(--grey)"
+                  }`}
+                >
+                  {filterCounts[option.value]}
+                </span>
               </button>
-            ))}
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Inventory table */}
+      <div className="overflow-hidden rounded-xl border border-(--border) bg-(--white)">
+        <div className="flex items-center justify-between border-b border-(--border) px-5 py-5">
+          <div>
+            <h2 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+              Product Inventory
+            </h2>
+            <p className="mt-1 text-[13px] text-(--grey)">
+              {filteredInventory.length} variant(s) found. Low stock means{" "}
+              {lowStockThreshold} units or fewer.
+            </p>
           </div>
         </div>
 
         {loading ? (
-          <div className="flex min-h-64 items-center justify-center text-sm text-gray-500">
-            <i className="ri-loader-4-line mr-2 animate-spin text-lg" />
-            Loading inventory...
+          <div className="p-12 text-center">
+            <i
+              className="ri-loader-4-line block animate-spin text-[32px] text-(--navy)"
+              aria-hidden="true"
+            />
+            <p className="mt-3 text-[15px] text-(--grey)">Loading inventory...</p>
           </div>
         ) : filteredInventory.length === 0 ? (
-          <div className="flex min-h-64 flex-col items-center justify-center px-4 text-center">
-            <i className="ri-inbox-line text-4xl text-gray-300" />
-            <h3 className="mt-3 font-semibold text-gray-800">
+          <div className="p-12 text-center">
+            <i
+              className="ri-inbox-line block text-[40px] text-(--navy)"
+              aria-hidden="true"
+            />
+            <p className="mt-3 text-[16px] font-semibold uppercase tracking-[0.02em] text-(--black)">
               {inventory.length === 0
                 ? "No inventory yet"
                 : "No matching inventory"}
-            </h3>
-            <p className="mt-1 max-w-sm text-sm text-gray-500">
+            </p>
+            <p className="mt-1 text-[14px] text-(--grey)">
               {inventory.length === 0
                 ? "Product variations will appear here after you add products."
                 : "Try changing your search or stock filter."}
@@ -320,53 +382,54 @@ const AdminInventory = () => {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-212.5 text-left">
-                <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+              <table className="w-full min-w-225 text-left text-[14px]">
+                <thead className="bg-white text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                   <tr>
-                    <th className="px-5 py-4 font-semibold">Product</th>
-                    <th className="px-5 py-4 font-semibold">Variation</th>
-                    <th className="px-5 py-4 font-semibold">SKU</th>
-                    <th className="px-5 py-4 font-semibold">Stock status</th>
-                    <th className="px-5 py-4 font-semibold">Quantity</th>
-                    <th className="px-5 py-4 text-right font-semibold">
-                      Action
-                    </th>
+                    <th className="px-5 py-4">Product</th>
+                    <th className="px-5 py-4">Variation</th>
+                    <th className="px-5 py-4">SKU</th>
+                    <th className="px-5 py-4">Status</th>
+                    <th className="px-5 py-4">Quantity</th>
+                    <th className="px-5 py-4 text-center">Actions</th>
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-(--border)">
                   {filteredInventory.map(({ variant, productName }) => {
                     const status = getStockStatus(variant.stockQuantity);
+                    const isUpdating = updatingId === variant.id;
+                    const isDirty =
+                      stockValues[variant.id] !== String(variant.stockQuantity);
 
                     return (
-                      <tr key={variant.id} className="hover:bg-gray-50/70">
+                      <tr key={variant.id}>
                         <td className="px-5 py-4">
-                          <p className="font-semibold text-gray-900">
+                          <p className="text-[15px] font-semibold text-(--black)">
                             {productName}
                           </p>
-                          <p className="mt-1 text-xs text-gray-400">
+                          <p className="mt-1 text-[12px] text-(--grey)">
                             {variant.active ? "Active variant" : "Inactive variant"}
                           </p>
                         </td>
 
                         <td className="px-5 py-4">
-                          <p className="text-sm font-medium text-gray-800">
+                          <p className="text-[14px] font-semibold text-(--black)">
                             {variant.color}
                           </p>
-                          <p className="mt-1 text-xs text-gray-500">
+                          <p className="mt-1 text-[12px] text-(--grey)">
                             Size: {variant.size}
                           </p>
                         </td>
 
                         <td className="px-5 py-4">
-                          <span className="rounded bg-gray-100 px-2 py-1 font-mono text-xs text-gray-600">
+                          <span className="inline-block rounded-md border border-(--border) bg-(--ivory) px-2.5 py-1 font-mono text-[11px] text-(--grey)">
                             {variant.sku}
                           </span>
                         </td>
 
                         <td className="px-5 py-4">
                           <span
-                            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}
+                            className={`inline-block rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] ${status.className}`}
                           >
                             {status.label}
                           </span>
@@ -379,35 +442,52 @@ const AdminInventory = () => {
                             max="100000"
                             step="1"
                             value={stockValues[variant.id] ?? ""}
+                            disabled={!variant.active || isUpdating}
                             onChange={(event) =>
                               setStockValues((current) => ({
                                 ...current,
                                 [variant.id]: event.target.value,
                               }))
                             }
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" && isDirty) {
+                                void updateStock(variant.id);
+                              }
+                            }}
                             aria-label={`Stock quantity for ${productName}, ${variant.color}, size ${variant.size}`}
-                            className="w-24 rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#0b294d]"
+                            className={`h-10 w-24 rounded-md border bg-(--white) px-3 text-[14px] font-semibold text-(--black) outline-none transition-colors focus:border-(--navy) disabled:cursor-not-allowed disabled:opacity-50 ${
+                              isDirty ? "border-(--navy)" : "border-(--border)"
+                            }`}
                           />
                         </td>
 
-                        <td className="px-5 py-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => void updateStock(variant.id)}
-                            disabled={
-                              updatingId === variant.id ||
-                              !variant.active ||
-                              stockValues[variant.id] ===
-                                String(variant.stockQuantity)
-                            }
-                            className="rounded-lg bg-[#0b294d] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#123d6b] disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            {updatingId === variant.id ? (
-                              <i className="ri-loader-4-line animate-spin" />
-                            ) : (
-                              "Save stock"
-                            )}
-                          </button>
+                        <td className="px-5 py-4">
+                          <div className="flex items-center justify-center">
+                            <button
+                              type="button"
+                              onClick={() => void updateStock(variant.id)}
+                              disabled={isUpdating || !variant.active || !isDirty}
+                              className="flex h-10 min-w-28 cursor-pointer items-center justify-center gap-2 rounded-md bg-(--navy) px-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-(--white) transition-colors duration-200 hover:bg-[#061a33] disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              {isUpdating ? (
+                                <>
+                                  <i
+                                    className="ri-loader-4-line animate-spin text-[16px]"
+                                    aria-hidden="true"
+                                  />
+                                  Saving
+                                </>
+                              ) : (
+                                <>
+                                  <i
+                                    className="ri-save-line text-[16px]"
+                                    aria-hidden="true"
+                                  />
+                                  Save
+                                </>
+                              )}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -416,7 +496,7 @@ const AdminInventory = () => {
               </table>
             </div>
 
-            <div className="border-t border-gray-100 px-5 py-4 text-xs text-gray-500">
+            <div className="border-t border-(--border) px-5 py-4 text-[13px] text-(--grey)">
               Showing {filteredInventory.length} of {inventory.length} variants
             </div>
           </>
@@ -430,18 +510,33 @@ type StatCardProps = {
   label: string;
   value: string | number;
   icon: string;
-  iconClass: string;
+  tone: "navy" | "amber" | "red";
 };
 
-const StatCard = ({ label, value, icon, iconClass }: StatCardProps) => (
-  <div className="rounded-xl border border-gray-200 bg-white p-5">
-    <div className="flex items-center justify-between">
-      <p className="text-sm text-gray-500">{label}</p>
-      <span className={`flex h-10 w-10 items-center justify-center rounded-lg ${iconClass}`}>
-        <i className={`${icon} text-xl`} />
+const toneClasses: Record<StatCardProps["tone"], { icon: string; value: string }> = {
+  navy: { icon: "text-(--navy)", value: "text-(--navy)" },
+  amber: { icon: "text-amber-700", value: "text-amber-700" },
+  red: { icon: "text-red-700", value: "text-red-700" },
+};
+
+const StatCard = ({ label, value, icon, tone }: StatCardProps) => (
+  <div className="rounded-xl border border-(--border) bg-(--white) p-5 transition-colors duration-300 hover:border-(--navy)/35 sm:p-6">
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
+        {label}
+      </p>
+      <span
+        className={`flex size-10 shrink-0 items-center justify-center ${toneClasses[tone].icon}`}
+      >
+        <i className={`${icon} text-[20px]`} aria-hidden="true" />
       </span>
     </div>
-    <p className="mt-4 text-2xl font-bold text-gray-900">{value}</p>
+
+    <h2
+      className={`mt-4 font-display text-[28px] font-black leading-none tracking-[-0.03em] sm:text-[32px] ${toneClasses[tone].value}`}
+    >
+      {value}
+    </h2>
   </div>
 );
 
