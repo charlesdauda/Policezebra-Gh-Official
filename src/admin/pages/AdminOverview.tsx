@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { adminRequest } from "../services/api";
 
@@ -43,6 +42,14 @@ const formatDate = (date: string) =>
     month: "short",
     year: "numeric",
   });
+
+// Look only: picks a badge colour from the status text. Unknown statuses stay neutral.
+const statusStyle = (status: string) => {
+  const s = status.toLowerCase();
+  if (s === "paid" || s === "fulfilled") return "bg-(--navy) text-(--white)";
+  if (s === "failed" || s === "cancelled") return "border border-red-700/30 bg-red-50 text-red-700";
+  return "border border-(--border) bg-(--ivory) text-(--grey)";
+};
 
 export default function AdminOverview() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -98,18 +105,22 @@ export default function AdminOverview() {
     },
   ];
 
+  const linkClass =
+    "inline-flex items-center gap-1.5 border-b-2 border-(--navy) pb-0.5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--navy) transition-colors hover:text-(--black)";
+
   return (
-    <div className="space-y-8">
+    <div className="-m-5 min-h-[calc(100vh-76px)] space-y-8 bg-white p-5 sm:-m-8 sm:p-8">
       {/* Page heading */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a98a]">
+          <span className="inline-flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.14em] text-(--black)">
+            <span className="h-px w-8 bg-(--navy)" aria-hidden="true" />
             Your business at a glance
-          </p>
-          <h1 className="mt-2 text-2xl font-bold text-[#0b294d]">
+          </span>
+          <h1 className="mt-3 text-[28px] font-semibold uppercase leading-none tracking-[0.01em] text-(--black) sm:text-[34px]">
             Dashboard Overview
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-3 text-[15px] text-(--grey)">
             Here's what's happening with your store.
           </p>
         </div>
@@ -117,24 +128,37 @@ export default function AdminOverview() {
         <button
           onClick={loadDashboard}
           disabled={loading}
-          className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-[#0b294d] transition hover:bg-gray-50 disabled:opacity-50"
+          className="flex h-11 cursor-pointer items-center gap-2 rounded-md border-[1.5px] border-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--navy) transition-colors duration-200 hover:bg-(--navy) hover:text-(--white) disabled:cursor-wait disabled:opacity-60"
         >
-          <i className="ri-refresh-line" />
+          <i
+            className={`ri-refresh-line text-[16px] ${loading ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
           Refresh
         </button>
       </div>
 
       {/* Error message */}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          {error}
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-md border border-red-700/30 bg-red-50 p-4 text-[14px] leading-normal text-red-700"
+        >
+          <i className="ri-error-warning-line mt-0.5 text-[18px]" aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
       {/* Loading */}
       {loading && !data && (
-        <div className="rounded-xl border border-gray-100 bg-white p-10 text-center text-sm text-gray-500">
-          Loading your store information...
+        <div className="rounded-xl border border-(--border) bg-(--white) p-10 text-center">
+          <i
+            className="ri-loader-4-line block animate-spin text-[32px] text-(--navy)"
+            aria-hidden="true"
+          />
+          <p className="mt-3 text-[15px] text-(--grey)">
+            Loading your store information...
+          </p>
         </div>
       )}
 
@@ -142,24 +166,27 @@ export default function AdminOverview() {
       {data && (
         <>
           {/* Statistics */}
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
             {stats.map((stat) => (
               <div
                 key={stat.title}
-                className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm"
+                className="rounded-xl border border-(--border) bg-(--white) p-5 transition-colors duration-300 hover:border-(--navy)/35 sm:p-6"
               >
                 <div className="flex items-center justify-between">
-                  <p className="text-sm text-gray-500">{stat.title}</p>
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#f4f0e8] text-xl text-[#0b294d]">
-                    <i className={stat.icon} />
-                  </span>
+                  <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
+                    {stat.title}
+                  </p>
+                  <i
+                    className={`${stat.icon} block text-[28px] leading-none text-(--navy)`}
+                    aria-hidden="true"
+                  />
                 </div>
 
-                <h2 className="mt-5 text-2xl font-bold text-[#0b294d]">
+                <h2 className="mt-5 font-display text-[28px] font-black leading-none tracking-[-0.03em] text-(--navy) sm:text-[32px]">
                   {stat.value}
                 </h2>
 
-                <p className="mt-1 text-xs text-gray-400">
+                <p className="mt-2 text-[13px] text-(--grey)">
                   {stat.description}
                 </p>
               </div>
@@ -169,31 +196,30 @@ export default function AdminOverview() {
           {/* Recent orders and low stock */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
             {/* Recent orders */}
-            <section className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm xl:col-span-2">
-              <div className="flex items-center justify-between border-b border-gray-100 px-5 py-5">
+            <section className="overflow-hidden rounded-xl border border-(--border) bg-(--white) xl:col-span-2">
+              <div className="flex items-center justify-between gap-4 border-b border-(--border) px-5 py-5">
                 <div>
-                  <h3 className="font-bold text-[#0b294d]">Recent Orders</h3>
-                  <p className="mt-1 text-xs text-gray-400">
+                  <h3 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+                    Recent Orders
+                  </h3>
+                  <p className="mt-1 text-[13px] text-(--grey)">
                     Your latest customer activity
                   </p>
                 </div>
 
-                <a
-                  href="/admin/orders"
-                  className="text-sm font-semibold text-[#0b294d] hover:text-[#b9a98a]"
-                >
-                  View all <i className="ri-arrow-right-line" />
+                <a href="/admin/orders" className={linkClass}>
+                  View all <i className="ri-arrow-right-line" aria-hidden="true" />
                 </a>
               </div>
 
               {data.recentOrders.length === 0 ? (
-                <div className="p-10 text-center text-sm text-gray-400">
+                <div className="p-10 text-center text-[15px] text-(--grey)">
                   No orders yet. New orders will appear here.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-[#faf9f6] text-xs uppercase tracking-wide text-gray-400">
+                  <table className="w-full text-left text-[14px]">
+                    <thead className="bg-(--white) text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                       <tr>
                         <th className="px-5 py-4">Order</th>
                         <th className="px-5 py-4">Customer</th>
@@ -203,23 +229,27 @@ export default function AdminOverview() {
                       </tr>
                     </thead>
 
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-(--border)">
                       {data.recentOrders.map((order) => (
                         <tr key={order.id}>
-                          <td className="whitespace-nowrap px-5 py-4 font-semibold text-[#0b294d]">
+                          <td className="whitespace-nowrap px-5 py-4 font-semibold text-(--navy)">
                             {order.orderNumber}
                           </td>
-                          <td className="whitespace-nowrap px-5 py-4 text-gray-600">
+                          <td className="whitespace-nowrap px-5 py-4 text-(--black)">
                             {order.customerName}
                           </td>
-                          <td className="whitespace-nowrap px-5 py-4 text-gray-500">
+                          <td className="whitespace-nowrap px-5 py-4 text-(--grey)">
                             {formatDate(order.createdAt)}
                           </td>
-                          <td className="whitespace-nowrap px-5 py-4 font-medium text-gray-700">
+                          <td className="whitespace-nowrap px-5 py-4 font-semibold text-(--black)">
                             {formatMoney(order.totalPesewas)}
                           </td>
                           <td className="whitespace-nowrap px-5 py-4">
-                            <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium capitalize text-gray-600">
+                            <span
+                              className={`inline-block rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] ${statusStyle(
+                                order.status
+                              )}`}
+                            >
                               {order.status}
                             </span>
                           </td>
@@ -232,35 +262,37 @@ export default function AdminOverview() {
             </section>
 
             {/* Low stock */}
-            <section className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
-              <div className="border-b border-gray-100 px-5 py-5">
-                <h3 className="font-bold text-[#0b294d]">Low Stock Alerts</h3>
-                <p className="mt-1 text-xs text-gray-400">
+            <section className="flex flex-col overflow-hidden rounded-xl border border-(--border) bg-(--white)">
+              <div className="border-b border-(--border) px-5 py-5">
+                <h3 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+                  Low Stock Alerts
+                </h3>
+                <p className="mt-1 text-[13px] text-(--grey)">
                   Products that need restocking
                 </p>
               </div>
 
               {data.lowStock.length === 0 ? (
-                <div className="p-8 text-center text-sm text-gray-400">
+                <div className="flex-1 p-8 text-center text-[15px] text-(--grey)">
                   No low-stock variants. Your inventory looks good.
                 </div>
               ) : (
-                <div className="divide-y divide-gray-100">
+                <div className="flex-1 divide-y divide-(--border)">
                   {data.lowStock.slice(0, 7).map((item) => (
                     <div
                       key={item.variant.id}
                       className="flex items-center justify-between gap-3 px-5 py-4"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-[#0b294d]">
+                        <p className="truncate text-[15px] font-semibold text-(--black)">
                           {item.productName}
                         </p>
-                        <p className="mt-1 text-xs text-gray-400">
+                        <p className="mt-1 text-[13px] text-(--grey)">
                           {item.variant.color} · {item.variant.size}
                         </p>
                       </div>
 
-                      <span className="whitespace-nowrap rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                      <span className="whitespace-nowrap rounded-md border border-amber-700/30 bg-amber-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-amber-800">
                         {item.variant.stockQuantity} left
                       </span>
                     </div>
@@ -270,29 +302,36 @@ export default function AdminOverview() {
 
               <a
                 href="/admin/inventory"
-                className="block border-t border-gray-100 px-5 py-4 text-sm font-semibold text-[#0b294d] hover:bg-gray-50"
+                className="flex items-center justify-between border-t border-(--border) px-5 py-4 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--navy)"
               >
-                Manage Inventory <i className="ri-arrow-right-line" />
+                Manage Inventory
+                <i className="ri-arrow-right-line" aria-hidden="true" />
               </a>
             </section>
           </div>
 
           {/* Inventory review notice */}
           {data.inventoryReviewOrders.length > 0 && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+            <div
+              role="alert"
+              className="rounded-xl border border-amber-700/30 bg-amber-50 p-5"
+            >
               <div className="flex items-start gap-3">
-                <i className="ri-alert-line mt-0.5 text-xl text-amber-600" />
+                <i
+                  className="ri-alert-line mt-0.5 text-[22px] text-amber-700"
+                  aria-hidden="true"
+                />
                 <div>
-                  <h3 className="font-semibold text-amber-900">
+                  <h3 className="text-[16px] font-semibold uppercase tracking-[0.02em] text-amber-900">
                     Orders requiring inventory review
                   </h3>
-                  <p className="mt-1 text-sm text-amber-800">
+                  <p className="mt-1 text-[14px] leading-normal text-amber-800">
                     {data.inventoryReviewOrders.length} order(s) need an
                     inventory check before fulfilment.
                   </p>
                   <a
                     href="/admin/orders"
-                    className="mt-3 inline-block text-sm font-bold text-amber-900 underline"
+                    className="mt-3 inline-block text-[13px] font-semibold uppercase tracking-[0.06em] text-amber-900 underline underline-offset-4"
                   >
                     Review orders
                   </a>

@@ -1,26 +1,35 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { AdminAuthProvider } from "./context/AdminAuthContext";
-import AdminLogin from "./pages/AdminLogin";
-import AdminOverview from "./pages/AdminOverview";
-import AdminProducts from "./pages/AdminProducts";
-import AdminAddProduct from "./pages/AdminAddProduct";
-import AdminEditProduct from "./pages/AdminEditProduct";
-import AdminInventory from "./pages/AdminInventory";
-import AdminOrders from "./pages/AdminOrders";
-import AdminOrderDetails from "./pages/AdminOrderDetails";
-import AdminCustomers from "./pages/AdminCustomers";
-import AdminPayments from "./pages/AdminPayments";
-import AdminAnalytics from "./pages/AdminAnalytics";
-import AdminSettings from "./pages/AdminSettings";
 import ProtectedAdmin from "./components/ProtectedAdmin";
 import AdminLayout from "./layouts/AdminLayout";
-import AdminNotifications from "./pages/AdminNotifications";
+
+const AdminLogin = lazy(() => import("./pages/AdminLogin"));
+const AdminOverview = lazy(() => import("./pages/AdminOverview"));
+const AdminProducts = lazy(() => import("./pages/AdminProducts"));
+const AdminAddProduct = lazy(() => import("./pages/AdminAddProduct"));
+const AdminEditProduct = lazy(() => import("./pages/AdminEditProduct"));
+const AdminInventory = lazy(() => import("./pages/AdminInventory"));
+const AdminOrders = lazy(() => import("./pages/AdminOrders"));
+const AdminOrderDetails = lazy(() => import("./pages/AdminOrderDetails"));
+const AdminCustomers = lazy(() => import("./pages/AdminCustomers"));
+const AdminPayments = lazy(() => import("./pages/AdminPayments"));
+const AdminAnalytics = lazy(() => import("./pages/AdminAnalytics"));
+const AdminSettings = lazy(() => import("./pages/AdminSettings"));
+const AdminNotifications = lazy(() => import("./pages/AdminNotifications"));
 
 const AdminApp = () => {
   return (
     <AdminAuthProvider>
-      <Routes>
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center text-sm text-gray-500">
+            Loading admin page...
+          </div>
+        }
+      >
+        <Routes>
         {/* Public administrator login */}
         <Route path="login" element={<AdminLogin />} />
 
@@ -54,7 +63,8 @@ const AdminApp = () => {
 
         {/* Unknown admin URLs */}
         <Route path="*" element={<Navigate to="/admin" replace />} />
-      </Routes>
+        </Routes>
+      </Suspense>
     </AdminAuthProvider>
   );
 };

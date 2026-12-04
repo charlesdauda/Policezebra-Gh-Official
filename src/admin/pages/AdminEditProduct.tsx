@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -363,97 +362,112 @@ export default function AdminEditProduct() {
 
   if (loading) {
     return (
-      <div className="py-20 text-center text-sm text-gray-500">
-        <i className="ri-loader-4-line mr-2 animate-spin" />
-        Loading product...
+      <div className="-m-5 min-h-[calc(100vh-76px)] bg-white p-5 sm:-m-8 sm:p-8">
+        <div className="rounded-xl border border-(--border) bg-white p-12 text-center">
+          <i
+            className="ri-loader-4-line block animate-spin text-[32px] text-(--navy)"
+            aria-hidden="true"
+          />
+          <p className="mt-3 text-[15px] text-(--grey)">Loading product...</p>
+        </div>
       </div>
     );
   }
 
   if (!product) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-        {error || "Product could not be found."}
+      <div className="-m-5 min-h-[calc(100vh-76px)] space-y-7 bg-white p-5 sm:-m-8 sm:p-8">
+        <div role="alert" className="rounded-md border border-red-700/30 bg-red-50 p-4 text-[14px] text-red-700">
+          {error || "Product could not be found."}
+        </div>
         <button
+          type="button"
           onClick={() => navigate("/admin/products")}
-          className="ml-3 font-semibold underline"
+          className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-(--navy) bg-white px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--navy) transition-colors hover:bg-(--navy) hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Back to products
+          Back to Products
         </button>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-7">
+    <div className="-m-5 min-h-[calc(100vh-76px)] space-y-7 bg-white p-5 sm:-m-8 sm:p-8">
       <div>
         <button
           type="button"
           onClick={() => navigate("/admin/products")}
-          className="mb-4 flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-[#0b294d]"
+          className="mb-5 flex cursor-pointer items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-(--grey) transition-colors hover:text-(--navy)"
         >
-          <i className="ri-arrow-left-line" />
+          <i className="ri-arrow-left-line text-[16px]" aria-hidden="true" />
           Back to Products
         </button>
 
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a98a]">
+        <span className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.14em] text-(--black)">
+          <span className="h-px w-8 bg-(--navy)" aria-hidden="true" />
           Store catalogue
-        </p>
+        </span>
 
-        <h1 className="mt-2 text-2xl font-bold text-[#0b294d]">
+        <h1 className="mt-3 text-[28px] font-semibold uppercase leading-none tracking-[0.01em] text-(--black) sm:text-[34px]">
           Edit Product
         </h1>
 
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-3 text-[15px] text-(--grey)">
           Update product information, images, colours, sizes and inventory.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div role="alert" className="rounded-md border border-red-700/30 bg-red-50 p-4 text-[14px] text-red-700">
           {error}
         </div>
       )}
 
       {success && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+        <div role="status" className="rounded-md border border-emerald-700/30 bg-emerald-50 p-4 text-[14px] text-emerald-800">
           {success}
         </div>
       )}
 
       <form onSubmit={handleSave} className="space-y-6">
-        <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 className="mb-5 font-bold text-[#0b294d]">
-            Product Information
-          </h2>
+        <section className="overflow-hidden rounded-xl border border-(--border) bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border) px-5 py-5">
+            <div>
+              <h2 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+                Product Information
+              </h2>
+            </div>
+          </div>
+
+          <div className="p-5">
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                 Product Name *
               </label>
               <input
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#0b294d]"
+                className="w-full px-4 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
               />
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                 Category *
               </label>
               <input
                 required
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#0b294d]"
+                className="w-full px-4 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
               />
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                 Selling Price (GH₵) *
               </label>
               <input
@@ -463,18 +477,18 @@ export default function AdminEditProduct() {
                 step="0.01"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#0b294d]"
+                className="w-full px-4 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
               />
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                 Product Status
               </label>
               <select
                 value={active ? "active" : "inactive"}
                 onChange={(e) => setActive(e.target.value === "active")}
-                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#0b294d]"
+                className="w-full cursor-pointer px-4 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
               >
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
@@ -482,27 +496,36 @@ export default function AdminEditProduct() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-gray-700">
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                 Product Description
               </label>
               <textarea
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full resize-y rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#0b294d]"
+                className="w-full resize-y px-4 py-3 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
               />
             </div>
           </div>
+          </div>
         </section>
 
-        <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 className="font-bold text-[#0b294d]">Product Image</h2>
-          <p className="mt-1 text-sm text-gray-400">
-            Choose a replacement image. Leave unchanged to keep the current image.
-          </p>
+        <section className="overflow-hidden rounded-xl border border-(--border) bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border) px-5 py-5">
+            <div>
+              <h2 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+                Product Image
+              </h2>
+              <p className="mt-1 text-[13px] text-(--grey)">
+                Choose a replacement image. Leave unchanged to keep the current image.
+              </p>
+            </div>
+          </div>
 
-          <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center">
-            <div className="flex h-48 w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-gray-300 bg-[#faf9f6]">
+          <div className="p-5">
+
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            <div className="flex h-48 w-40 shrink-0 items-center justify-center overflow-hidden rounded-md border border-dashed border-(--border) bg-white">
               {imagePreview ? (
                 <img
                   src={imagePreview}
@@ -510,12 +533,12 @@ export default function AdminEditProduct() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <span className="text-xs text-gray-400">No image</span>
+                <span className="text-[13px] text-(--grey)">No image</span>
               )}
             </div>
 
             <div>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#0b294d] px-5 py-3 text-sm font-semibold text-white hover:bg-[#153b68]">
+              <label className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-(--navy) bg-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">
                 <i className="ri-upload-2-line" />
                 Choose Replacement Image
                 <input
@@ -527,9 +550,10 @@ export default function AdminEditProduct() {
               </label>
 
               {image && (
-                <p className="mt-2 text-xs text-gray-500">{image.name}</p>
+                <p className="mt-2 text-[13px] text-(--grey)">{image.name}</p>
               )}
             </div>
+          </div>
           </div>
         </section>
 
@@ -538,7 +562,7 @@ export default function AdminEditProduct() {
             type="button"
             onClick={() => navigate("/admin/products")}
             disabled={saving}
-            className="rounded-lg border border-gray-200 bg-white px-5 py-3 text-sm font-semibold text-gray-600"
+            className="flex h-11 cursor-pointer items-center justify-center rounded-md border border-(--border) bg-white px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--grey) transition-colors hover:border-(--navy) hover:text-(--navy) disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
           </button>
@@ -546,49 +570,59 @@ export default function AdminEditProduct() {
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-[#0b294d] px-6 py-3 text-sm font-semibold text-white disabled:opacity-60"
+            className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-(--navy) bg-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? "Saving..." : "Save Product Changes"}
           </button>
         </div>
       </form>
 
-      <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-        <div className="mb-5">
-          <h2 className="font-bold text-[#0b294d]">
-            Colours, Sizes & Inventory
-          </h2>
-          <p className="mt-1 text-sm text-gray-400">
-            Manage each variant separately. Existing SKUs are preserved.
-          </p>
-        </div>
+      <section className="overflow-hidden rounded-xl border border-(--border) bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border) px-5 py-5">
+            <div>
+              <h2 className="text-[18px] font-semibold uppercase tracking-[0.01em] text-(--black)">
+                Colours, Sizes &amp; Inventory
+              </h2>
+              <p className="mt-1 text-[13px] text-(--grey)">
+                Manage each variant separately. Existing SKUs are preserved.
+              </p>
+            </div>
+          </div>
+
+          <div className="p-5">
 
         <div className="space-y-3">
           {variants.map((variant) => (
             <div
               key={variant.id}
-              className="rounded-lg border border-gray-200 p-4"
+              className="rounded-md border border-(--border) bg-white p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="font-semibold text-[#0b294d]">
+                  <p className="text-[15px] font-semibold text-(--black)">
                     {variant.color} — {variant.size}
                   </p>
-                  <p className="mt-1 text-xs text-gray-400">
+                  <p className="mt-1 font-mono text-[12px] text-(--grey)">
                     SKU: {variant.sku}
                   </p>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <span
+                    className={`mt-2 inline-block rounded-md border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] ${
+                      variant.active
+                        ? "border-emerald-700/30 bg-emerald-50 text-emerald-800"
+                        : "border-(--border) bg-white text-(--grey)"
+                    }`}
+                  >
                     {variant.active ? "Active" : "Inactive"}
-                  </p>
+                  </span>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => void toggleVariant(variant)}
-                  className={`rounded-lg px-3 py-2 text-xs font-semibold ${
+                  className={`cursor-pointer rounded-md border px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] ${
                     variant.active
-                      ? "bg-red-50 text-red-600"
-                      : "bg-green-50 text-green-700"
+                      ? "border-red-700/30 bg-red-50 text-red-700"
+                      : "border-emerald-700/30 bg-emerald-50 text-emerald-800"
                   }`}
                 >
                   {variant.active ? "Deactivate" : "Reactivate"}
@@ -597,7 +631,7 @@ export default function AdminEditProduct() {
 
               <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <div>
-                  <label className="mb-1 block text-xs text-gray-500">
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                     Colour
                   </label>
                   <input
@@ -615,12 +649,12 @@ export default function AdminEditProduct() {
                       }))
                     }
                     maxLength={80}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#0b294d]"
+                    className="w-full px-3 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs text-gray-500">
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                     Size
                   </label>
                   <input
@@ -636,7 +670,7 @@ export default function AdminEditProduct() {
                       }))
                     }
                     maxLength={40}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#0b294d]"
+                    className="w-full px-3 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
                   />
                 </div>
 
@@ -644,7 +678,7 @@ export default function AdminEditProduct() {
                   type="button"
                   onClick={() => void updateVariant(variant)}
                   disabled={savingVariantId === variant.id}
-                  className="rounded-lg border border-[#0b294d] px-4 py-2 text-xs font-semibold text-[#0b294d] hover:bg-[#f4f0e8] disabled:opacity-60"
+                  className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-(--navy) bg-white px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--navy) transition-colors hover:bg-(--navy) hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {savingVariantId === variant.id
                     ? "Saving..."
@@ -653,8 +687,8 @@ export default function AdminEditProduct() {
               </div>
 
               <div className="mt-4 flex flex-wrap items-end gap-3">
-                <div className="w-32">
-                  <label className="mb-1 block text-xs text-gray-500">
+                <div className="w-36">
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-(--grey)">
                     Available Stock
                   </label>
                   <input
@@ -669,14 +703,14 @@ export default function AdminEditProduct() {
                         [variant.id]: e.target.value,
                       }))
                     }
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#0b294d]"
+                    className="w-full px-3 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
                   />
                 </div>
 
                 <button
                   type="button"
                   onClick={() => void updateStock(variant)}
-                  className="rounded-lg border border-[#0b294d] px-4 py-2 text-xs font-semibold text-[#0b294d] hover:bg-[#f4f0e8]"
+                  className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-(--navy) bg-white px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--navy) transition-colors hover:bg-(--navy) hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Update Stock
                 </button>
@@ -685,14 +719,14 @@ export default function AdminEditProduct() {
           ))}
 
           {variants.length === 0 && (
-            <p className="py-5 text-center text-sm text-gray-400">
+            <p className="py-5 text-center text-[14px] text-(--grey)">
               No variants have been added yet.
             </p>
           )}
         </div>
 
-        <div className="mt-7 border-t border-gray-100 pt-6">
-          <h3 className="mb-4 font-bold text-[#0b294d]">
+        <div className="-mx-5 mt-7 border-t border-(--border) px-5 pt-5">
+          <h3 className="mb-4 text-[15px] font-semibold uppercase text-(--black)">
             Add Colour / Size
           </h3>
 
@@ -702,7 +736,8 @@ export default function AdminEditProduct() {
               value={newColor}
               onChange={(e) => setNewColor(e.target.value)}
               placeholder="Colour e.g. Black"
-              className="rounded-lg border border-gray-200 px-3 py-3 text-sm outline-none focus:border-[#0b294d]"
+              aria-label="Colour e.g. Black"
+              className="min-w-0 px-3 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
             />
 
             <input
@@ -710,7 +745,8 @@ export default function AdminEditProduct() {
               value={newSize}
               onChange={(e) => setNewSize(e.target.value)}
               placeholder="Size e.g. XL"
-              className="rounded-lg border border-gray-200 px-3 py-3 text-sm outline-none focus:border-[#0b294d]"
+              aria-label="Size e.g. XL"
+              className="min-w-0 px-3 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
             />
 
             <input
@@ -721,16 +757,18 @@ export default function AdminEditProduct() {
               value={newStock}
               onChange={(e) => setNewStock(e.target.value)}
               placeholder="Stock quantity"
-              className="rounded-lg border border-gray-200 px-3 py-3 text-sm outline-none focus:border-[#0b294d]"
+              aria-label="Stock quantity"
+              className="min-w-0 px-3 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
             />
 
             <button
               type="submit"
-              className="rounded-lg bg-[#0b294d] px-4 py-3 text-sm font-semibold text-white hover:bg-[#153b68]"
+              className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-(--navy) bg-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               Add Variant
             </button>
           </form>
+        </div>
         </div>
       </section>
     </div>
