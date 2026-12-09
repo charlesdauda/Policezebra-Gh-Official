@@ -33,6 +33,11 @@ export const paymentStatus = pgEnum("payment_status", [
   "abandoned",
 ]);
 
+export const orderPaymentStatus = pgEnum(
+  "order_payment_status",
+  ["pending", "paid"],
+);
+
 // ==========================================
 // PRODUCTS
 // ==========================================
@@ -186,6 +191,10 @@ export const orders = pgTable(
       .notNull()
       .default("pending"),
 
+    paymentStatus: orderPaymentStatus("payment_status")
+      .notNull()
+      .default("pending"),
+
     inventoryReviewRequired: boolean(
       "inventory_review_required",
     )
@@ -200,6 +209,15 @@ export const orders = pgTable(
     paidAt: timestamp("paid_at", {
       withTimezone: true,
     }),
+
+    approvedAt: timestamp("approved_at", {
+      withTimezone: true,
+    }),
+
+    approvedBy: uuid("approved_by").references(
+      () => adminUsers.id,
+      { onDelete: "restrict" },
+    ),
 
     createdAt: timestamp("created_at", {
       withTimezone: true,
@@ -391,6 +409,38 @@ export const adminUsers = pgTable(
 );
 
 // ==========================================
+// MANUAL PAYMENT CONFIRMATIONS
+// ==========================================
+
+export const manualPaymentConfirmations = pgTable(
+  "manual_payment_confirmations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+
+    orderId: uuid("order_id")
+      .notNull()
+      .unique()
+      .references(() => orders.id, {
+        onDelete: "restrict",
+      }),
+
+    amountPesewas: integer("amount_pesewas").notNull(),
+
+    confirmedBy: uuid("confirmed_by")
+      .notNull()
+      .references(() => adminUsers.id, {
+        onDelete: "restrict",
+      }),
+
+    confirmedAt: timestamp("confirmed_at", {
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+  },
+);
+
+// ==========================================
 // ORDER RECEIPT EMAILS
 // ==========================================
 
@@ -404,6 +454,10 @@ export const orderReceiptEmails = pgTable(
       .references(() => orders.id, {
         onDelete: "cascade",
       }),
+
+    emailType: varchar("email_type", {
+      length: 40,
+    }).notNull(),
 
     recipientEmail: varchar("recipient_email", {
       length: 254,
@@ -443,8 +497,8 @@ export const orderReceiptEmails = pgTable(
   },
   (t) => [
     uniqueIndex(
-      "order_receipt_emails_order_unique",
-    ).on(t.orderId),
+      "order_receipt_emails_order_type_unique",
+    ).on(t.orderId, t.emailType),
 
     index("order_receipt_emails_status_idx").on(
       t.status,

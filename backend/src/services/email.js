@@ -1,6 +1,5 @@
-
 import { Resend } from "resend";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { env } from "../config/env.js";
 import { db, schema } from "../db/index.js";
@@ -10,6 +9,7 @@ const {
   orderItems,
   payments,
   orderReceiptEmails,
+  storeSettings,
 } = schema;
 
 const resend = env.RESEND_API_KEY
@@ -502,22 +502,31 @@ export async function sendOrderPaidEmail({
     );
   }
 
-  // Create a tracking record if this is the first receipt attempt.
+  // Create or retrieve the payment receipt tracking record.
   await db
     .insert(orderReceiptEmails)
     .values({
       orderId: order.id,
+      emailType: "payment_receipt",
       recipientEmail,
       status: "pending",
     })
     .onConflictDoNothing({
-      target: orderReceiptEmails.orderId,
+      target: [
+        orderReceiptEmails.orderId,
+        orderReceiptEmails.emailType,
+      ],
     });
 
   const [receipt] = await db
     .select()
     .from(orderReceiptEmails)
-    .where(eq(orderReceiptEmails.orderId, order.id))
+    .where(
+      and(
+        eq(orderReceiptEmails.orderId, order.id),
+        eq(orderReceiptEmails.emailType, "payment_receipt"),
+      ),
+    )
     .limit(1);
 
   if (!receipt) {
@@ -526,22 +535,9 @@ export async function sendOrderPaidEmail({
     );
   }
 
-  // Do not automatically send another receipt if one is already sent.
-  if (receipt.status === "sent") {
-    console.log(
-      `Receipt already sent for order ${orderNumber}.`,
-    );
-
-    return {
-      sent: true,
-      alreadySent: true,
-      id: receipt.resendEmailId,
-      orderNumber,
-    };
-  }
-
-  // Mark the attempt before contacting Resend.
-  await db
+  // Atomically claim the receipt so concurrent requests
+  // cannot send the same email simultaneously.
+  const [claimedReceipt] = await db
     .update(orderReceiptEmails)
     .set({
       status: "sending",
@@ -550,7 +546,39 @@ export async function sendOrderPaidEmail({
       lastError: null,
       updatedAt: new Date(),
     })
-    .where(eq(orderReceiptEmails.id, receipt.id));
+    .where(
+      and(
+        eq(orderReceiptEmails.id, receipt.id),
+        inArray(orderReceiptEmails.status, ["pending", "failed"]),
+      ),
+    )
+    .returning({
+      id: orderReceiptEmails.id,
+    });
+
+  // Another request may already have claimed or sent this receipt.
+  if (!claimedReceipt) {
+    const [currentReceipt] = await db
+      .select()
+      .from(orderReceiptEmails)
+      .where(eq(orderReceiptEmails.id, receipt.id))
+      .limit(1);
+
+    if (currentReceipt?.status === "sent") {
+      return {
+        sent: true,
+        alreadySent: true,
+        id: currentReceipt.resendEmailId,
+        orderNumber,
+      };
+    }
+
+    return {
+      sent: false,
+      alreadyInProgress: currentReceipt?.status === "sending",
+      orderNumber,
+    };
+  }
 
   try {
     const receiptData = {
@@ -619,6 +647,384 @@ export async function sendOrderPaidEmail({
 
     console.error(
       `Police Zebra receipt failed. Order: ${orderNumber}. Reason: ${errorMessage}`,
+    );
+
+    throw error;
+  }
+}
+
+export async function sendOrderApprovalEmail({ orderNumber }) {
+  if (!env.RESEND_API_KEY || !env.EMAIL_FROM || !resend) {
+    throw new Error(
+      "Email configuration is incomplete. Check RESEND_API_KEY and EMAIL_FROM.",
+    );
+  }
+
+  if (!orderNumber) {
+    throw new Error("Order number is required.");
+  }
+
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.orderNumber, orderNumber))
+    .limit(1);
+
+  if (!order) {
+    throw new Error(`Order ${orderNumber} was not found.`);
+  }
+
+  if (!order.approvedAt || !order.approvedBy) {
+    throw new Error(
+      "Cannot send approval email: the order has not been approved.",
+    );
+  }
+
+  if (order.paymentStatus !== "pending") {
+    throw new Error(
+      "Cannot send approval email: the order is not awaiting payment.",
+    );
+  }
+
+  const recipientEmail = order.customerEmail.trim().toLowerCase();
+
+  const items = await db
+    .select()
+    .from(orderItems)
+    .where(eq(orderItems.orderId, order.id));
+
+  if (items.length === 0) {
+    throw new Error("Cannot send approval email: the order has no items.");
+  }
+
+  const [settings] = await db
+    .select()
+    .from(storeSettings)
+    .where(eq(storeSettings.id, "main"))
+    .limit(1);
+
+  const whatsappNumber = String(settings?.whatsappNumber || "").trim();
+
+  if (!whatsappNumber) {
+    throw new Error(
+      "Cannot send approval email: the store WhatsApp number is missing from store settings.",
+    );
+  }
+
+  // Convert the stored WhatsApp number into the international format
+  // required by WhatsApp's wa.me links.
+  let whatsappDigits = whatsappNumber.replace(/\D/g, "");
+
+  if (whatsappDigits.startsWith("0")) {
+    whatsappDigits = `233${whatsappDigits.slice(1)}`;
+  }
+
+  if (
+    whatsappDigits.length < 10 ||
+    whatsappDigits.length > 15
+  ) {
+    throw new Error(
+      "The WhatsApp number in store settings is invalid.",
+    );
+  }
+
+  const whatsappLink =
+    `https://wa.me/${whatsappDigits}?text=` +
+    encodeURIComponent(
+      `Hello Police Zebra, I am following up on my approved order ${order.orderNumber}.`,
+    );
+
+  const itemRows = items.map((item) => `
+    <tr>
+      <td style="padding:12px 0;border-bottom:1px solid #e9e5dc;">
+        <strong>${escapeHtml(item.productName)}</strong>
+        <div style="font-size:12px;color:#777;margin-top:5px;">
+          Colour: ${escapeHtml(item.color)} |
+          Size: ${escapeHtml(item.size)} |
+          Qty: ${Number(item.quantity)}
+        </div>
+      </td>
+      <td align="right" style="padding:12px 0;border-bottom:1px solid #e9e5dc;">
+        ${money(item.totalPricePesewas)}
+      </td>
+    </tr>
+  `).join("");
+
+  const html = `
+    <!DOCTYPE html>
+    <html lang="en">
+    <body style="margin:0;padding:30px 12px;background:${BRAND.ivory};
+      font-family:Arial,Helvetica,sans-serif;color:${BRAND.black};">
+
+      <table width="100%" cellspacing="0" cellpadding="0"
+        style="max-width:620px;margin:auto;background:#fff;border-radius:8px;">
+
+        <tr>
+          <td style="background:${BRAND.navy};padding:30px;text-align:center;">
+            <div style="font-size:25px;font-weight:800;letter-spacing:3px;color:#fff;">
+              POLICE ZEBRA
+            </div>
+            <div style="margin-top:9px;font-size:10px;letter-spacing:3px;color:${BRAND.champagne};">
+              STYLE. CONFIDENCE. IDENTITY.
+            </div>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:35px 30px 20px;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:2px;color:${BRAND.champagne};">
+              ORDER APPROVED
+            </div>
+
+            <h1 style="color:${BRAND.navy};font-size:26px;">
+              Good news, ${escapeHtml(order.customerName)}!
+            </h1>
+
+            <p style="font-size:14px;line-height:1.8;color:#666;">
+              Your Police Zebra order has been reviewed and approved.
+              Please contact our team on WhatsApp to arrange payment
+              and delivery.
+            </p>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:10px 30px 25px;">
+            <div style="background:${BRAND.ivory};padding:18px;border-radius:6px;">
+              <div style="font-size:10px;letter-spacing:1.5px;color:${BRAND.muted};">
+                ORDER NUMBER
+              </div>
+              <div style="margin-top:7px;font-size:18px;font-weight:700;color:${BRAND.navy};">
+                ${escapeHtml(order.orderNumber)}
+              </div>
+            </div>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:5px 30px 25px;">
+            <h2 style="font-size:14px;color:${BRAND.navy};">YOUR ORDER</h2>
+
+            <table width="100%" cellspacing="0" cellpadding="0">
+              ${itemRows}
+            </table>
+
+            <table width="100%" cellspacing="0" cellpadding="0"
+              style="margin-top:15px;">
+              <tr>
+                <td style="padding:7px 0;color:#666;">Subtotal</td>
+                <td align="right">${money(order.subtotalPesewas)}</td>
+              </tr>
+              <tr>
+                <td style="padding:7px 0;color:#666;">Delivery fee</td>
+                <td align="right">${money(order.deliveryFeePesewas)}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 0;border-top:1px solid #e9e5dc;
+                  font-weight:700;color:${BRAND.navy};">
+                  TOTAL DUE
+                </td>
+                <td align="right" style="padding:12px 0;border-top:1px solid #e9e5dc;
+                  font-size:20px;font-weight:800;color:${BRAND.navy};">
+                  ${money(order.totalPesewas)}
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:10px 30px 30px;text-align:center;">
+            <h2 style="font-size:17px;color:${BRAND.navy};">
+              Arrange Your Payment
+            </h2>
+
+            <p style="font-size:13px;line-height:1.8;color:#666;">
+              Contact us on WhatsApp to discuss payment and delivery
+              arrangements. Your order has been approved but is not yet paid.
+            </p>
+
+            <a href="${escapeHtml(whatsappLink)}"
+              style="display:inline-block;margin-top:12px;padding:14px 25px;
+              background:${BRAND.navy};color:#fff;text-decoration:none;
+              font-size:13px;font-weight:700;border-radius:4px;">
+              CONTACT US ON WHATSAPP
+            </a>
+
+            <p style="margin-top:14px;font-size:12px;color:#777;">
+              WhatsApp: ${escapeHtml(whatsappNumber)}
+            </p>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="background:${BRAND.navy};padding:25px;text-align:center;color:#fff;">
+            <strong style="letter-spacing:2px;">POLICE ZEBRA</strong>
+            <p style="font-size:12px;line-height:1.7;color:#e2e7ed;">
+              Thank you for choosing Police Zebra.
+            </p>
+          </td>
+        </tr>
+
+      </table>
+    </body>
+    </html>
+  `;
+
+  const textBody = [
+    "POLICE ZEBRA",
+    "ORDER APPROVED",
+    "",
+    `Hello ${order.customerName},`,
+    "Your order has been approved.",
+    "Contact us on WhatsApp to arrange payment and delivery.",
+    "",
+    `Order number: ${order.orderNumber}`,
+    "",
+    "YOUR ORDER",
+    ...items.map((item) =>
+      `${item.productName} | ${item.color} | ${item.size} | Qty: ${item.quantity} | ${money(item.totalPricePesewas)}`
+    ),
+    "",
+    `Subtotal: ${money(order.subtotalPesewas)}`,
+    `Delivery fee: ${money(order.deliveryFeePesewas)}`,
+    `TOTAL DUE: ${money(order.totalPesewas)}`,
+    "",
+    "Your order has been approved but is not yet paid.",
+    `WhatsApp: ${whatsappNumber}`,
+    `Contact us: ${whatsappLink}`,
+    "",
+    "Thank you for choosing Police Zebra.",
+  ].join("\n");
+
+  // Create or retrieve the approval email tracking record.
+  await db
+    .insert(orderReceiptEmails)
+    .values({
+      orderId: order.id,
+      emailType: "order_approval",
+      recipientEmail,
+      status: "pending",
+    })
+    .onConflictDoNothing({
+      target: [
+        orderReceiptEmails.orderId,
+        orderReceiptEmails.emailType,
+      ],
+    });
+
+  const [receipt] = await db
+    .select()
+    .from(orderReceiptEmails)
+    .where(
+      and(
+        eq(orderReceiptEmails.orderId, order.id),
+        eq(orderReceiptEmails.emailType, "order_approval"),
+      ),
+    )
+    .limit(1);
+
+  if (!receipt) {
+    throw new Error("Could not retrieve the approval email tracking record.");
+  }
+
+  // Atomically claim the email to prevent concurrent duplicate sends.
+  const [claimedReceipt] = await db
+    .update(orderReceiptEmails)
+    .set({
+      status: "sending",
+      attempts: sql`${orderReceiptEmails.attempts} + 1`,
+      recipientEmail,
+      lastError: null,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(orderReceiptEmails.id, receipt.id),
+        inArray(orderReceiptEmails.status, ["pending", "failed"]),
+      ),
+    )
+    .returning({
+      id: orderReceiptEmails.id,
+    });
+
+  if (!claimedReceipt) {
+    const [currentReceipt] = await db
+      .select()
+      .from(orderReceiptEmails)
+      .where(eq(orderReceiptEmails.id, receipt.id))
+      .limit(1);
+
+    if (currentReceipt?.status === "sent") {
+      return {
+        sent: true,
+        alreadySent: true,
+        id: currentReceipt.resendEmailId,
+        orderNumber,
+      };
+    }
+
+    return {
+      sent: false,
+      alreadyInProgress: currentReceipt?.status === "sending",
+      orderNumber,
+    };
+  }
+
+  try {
+    const result = await resend.emails.send({
+      from: env.EMAIL_FROM,
+      to: recipientEmail,
+      subject: `Your Police Zebra order ${order.orderNumber} has been approved`,
+      html,
+      text: textBody,
+    });
+
+    if (result.error) {
+      throw new Error(
+        result.error.message || "Resend could not send the approval email.",
+      );
+    }
+
+    if (!result.data?.id) {
+      throw new Error("Resend did not return an email ID.");
+    }
+
+    await db
+      .update(orderReceiptEmails)
+      .set({
+        status: "sent",
+        resendEmailId: result.data.id,
+        lastError: null,
+        sentAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(orderReceiptEmails.id, receipt.id));
+
+    console.log(
+      `Police Zebra approval email submitted. Order: ${orderNumber}, Resend ID: ${result.data.id}`,
+    );
+
+    return {
+      sent: true,
+      id: result.data.id,
+      orderNumber,
+    };
+  } catch (error) {
+    const errorMessage =
+      error?.message || "Unknown approval email error.";
+
+    await db
+      .update(orderReceiptEmails)
+      .set({
+        status: "failed",
+        lastError: errorMessage.slice(0, 5000),
+        updatedAt: new Date(),
+      })
+      .where(eq(orderReceiptEmails.id, receipt.id));
+
+    console.error(
+      `Police Zebra approval email failed. Order: ${orderNumber}. Reason: ${errorMessage}`,
     );
 
     throw error;

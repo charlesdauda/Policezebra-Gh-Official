@@ -31,7 +31,7 @@ const {
  * Product prices are always retrieved from the database.
  * Prices submitted by the frontend are never trusted.
  */
-export async function createPendingOrder(input) {
+export async function createPendingOrder(input, options = {}) {
   const orderNumber = [
     "PZ",
     Date.now().toString(36).toUpperCase(),
@@ -40,9 +40,10 @@ export async function createPendingOrder(input) {
 
   const reference = `PZ${crypto.randomUUID().replaceAll("-", "")}`;
 
-  const expiresAt = new Date(
-    Date.now() + env.ORDER_RESERVATION_MINUTES * 60_000,
-  );
+  // WhatsApp orders reserve stock indefinitely by default.
+  // An expiry date can be supplied when needed for another payment flow.
+  const reservationExpiresAt =
+    options.reservationExpiresAt ?? null;
 
   const deliveryFeePesewas = env.DELIVERY_FEE_PESEWAS;
 
@@ -260,7 +261,7 @@ export async function createPendingOrder(input) {
         totalPesewas,
 
         status: "pending",
-        reservationExpiresAt: expiresAt,
+        reservationExpiresAt,
       })
       .returning();
 

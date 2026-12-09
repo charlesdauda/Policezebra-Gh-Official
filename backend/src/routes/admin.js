@@ -9,7 +9,10 @@ import multer from "multer";
 import { db, schema } from "../db/index.js";
 import { env } from "../config/env.js";
 import { releaseOrderReservation } from "../services/orders.js";
-import { sendOrderPaidEmail } from "../services/email.js";
+import {
+  sendOrderPaidEmail,
+  sendOrderApprovalEmail,
+} from "../services/email.js";
 import {
   createAdminNotification,
   getStoreNotificationSettings,
@@ -825,6 +828,91 @@ router.get("/orders/:id", requireAdmin, async (req, res, next) => {
     next(error);
   }
 });
+
+// ==========================================
+// APPROVE CUSTOMER ORDER
+// ==========================================
+
+router.post(
+  "/orders/:id/approve",
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const approvedOrder = await db.transaction(async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(orders)
+          .where(eq(orders.id, req.params.id))
+          .for("update")
+          .limit(1);
+
+        if (!existing) {
+          throw new HttpError(404, "Order not found.");
+        }
+
+        if (existing.paymentStatus !== "pending") {
+          throw new HttpError(
+            409,
+            "Only unpaid orders can be approved.",
+          );
+        }
+
+        if (existing.status !== "pending") {
+          throw new HttpError(
+            409,
+            "This order cannot be approved in its current status.",
+          );
+        }
+
+        if (existing.approvedAt || existing.approvedBy) {
+          throw new HttpError(
+            409,
+            "This order has already been approved.",
+          );
+        }
+
+        const [updated] = await tx
+          .update(orders)
+          .set({
+            approvedAt: new Date(),
+            approvedBy: req.admin.id,
+            updatedAt: new Date(),
+          })
+          .where(eq(orders.id, existing.id))
+          .returning();
+
+        return updated;
+      });
+
+      let emailResult;
+
+      try {
+        emailResult = await sendOrderApprovalEmail({
+          orderNumber: approvedOrder.orderNumber,
+        });
+      } catch (emailError) {
+        console.error(
+          `Order approval email failed for ${approvedOrder.orderNumber}:`,
+          emailError.message,
+        );
+
+        emailResult = {
+          status: "failed",
+          message: "Order approved, but the customer email could not be sent.",
+        };
+      }
+
+      return res.json({
+        success: true,
+        message: "Order approved successfully.",
+        order: approvedOrder,
+        email: emailResult,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 // ==========================================
 // ORDER RECEIPT STATUS
