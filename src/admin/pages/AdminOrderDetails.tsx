@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { adminRequest } from "../services/api";
@@ -28,6 +27,9 @@ type Order = {
   deliveryFeePesewas: number;
   totalPesewas: number;
   status: OrderStatus;
+  paymentStatus: "pending" | "paid";
+  approvedAt: string | null;
+  approvedBy: string | null;
   inventoryReviewRequired: boolean;
   createdAt: string;
   paidAt: string | null;
@@ -53,10 +55,18 @@ type Payment = {
   status: "initialized" | "success" | "failed" | "abandoned";
 };
 
+type ManualPaymentConfirmation = {
+  id: string;
+  amountPesewas: number;
+  confirmedAt: string;
+  confirmedBy: string;
+};
+
 type OrderResponse = {
   order: Order;
   items: OrderItem[];
   payments: Payment[];
+  manualPaymentConfirmation: ManualPaymentConfirmation | null;
 };
 
 type Receipt = {
@@ -65,12 +75,16 @@ type Receipt = {
   lastError: string | null;
   resendEmailId: string | null;
   sentAt: string | null;
+  updatedAt: string | null;
 };
 
 type ReceiptResponse = {
   orderNumber: string;
   customerEmail: string;
-  receipt: Receipt;
+  receipts: {
+    order_approval: Receipt | null;
+    payment_receipt: Receipt | null;
+  };
 };
 
 const formatMoney = (pesewas: number) =>
@@ -123,11 +137,21 @@ const AdminOrderDetails = () => {
   const [order, setOrder] = useState<Order | null>(null);
   const [items, setItems] = useState<OrderItem[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [manualPaymentConfirmation, setManualPaymentConfirmation] =
+    useState<ManualPaymentConfirmation | null>(null);
+
+  const [approvalReceipt, setApprovalReceipt] =
+    useState<Receipt | null>(null);
+
+  const [paymentReceipt, setPaymentReceipt] =
+    useState<Receipt | null>(null);
+
+  const [retryingEmailType, setRetryingEmailType] = useState<
+    "order_approval" | "payment_receipt" | null
+  >(null);
 
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
-  const [retryingReceipt, setRetryingReceipt] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -143,14 +167,18 @@ const AdminOrderDetails = () => {
       setOrder(data.order);
       setItems(data.items);
       setPayments(data.payments);
+      setManualPaymentConfirmation(data.manualPaymentConfirmation);
 
       try {
         const receiptData = await adminRequest<ReceiptResponse>(
           `/orders/${id}/receipt`
         );
-        setReceipt(receiptData.receipt);
+
+        setApprovalReceipt(receiptData.receipts.order_approval);
+        setPaymentReceipt(receiptData.receipts.payment_receipt);
       } catch {
-        setReceipt(null);
+        setApprovalReceipt(null);
+        setPaymentReceipt(null);
       }
     } catch (err) {
       setError(
@@ -165,17 +193,69 @@ const AdminOrderDetails = () => {
     void loadOrder();
   }, [loadOrder]);
 
+  // Approve WhatsApp order
+  const approveOrder = async () => {
+    if (!order) return;
+
+    setUpdating(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const data = await adminRequest<{
+        order: Order;
+        message: string;
+      }>(`/orders/${order.id}/approve`, {
+        method: "POST",
+      });
+
+      setOrder(data.order);
+      setSuccess(data.message);
+
+      await loadOrder();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to approve order."
+      );
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  // Manually confirm payment received
+  const markOrderPaid = async () => {
+    if (!order) return;
+
+    setUpdating(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const data = await adminRequest<{
+        order: Order;
+        message: string;
+      }>(`/orders/${order.id}/mark-paid`, {
+        method: "POST",
+      });
+
+      setOrder(data.order);
+      setSuccess(data.message);
+
+      await loadOrder();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to confirm payment."
+      );
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  // Update order fulfilment status
   const updateStatus = async (
     nextStatus: "processing" | "shipped" | "fulfilled" | "cancelled"
   ) => {
     if (!order) return;
-
-    const message =
-      nextStatus === "cancelled"
-        ? `Cancel order ${order.orderNumber}? Its pending stock reservation will be released.`
-        : `Change order status to ${statusLabels[nextStatus]}?`;
-
-    if (!window.confirm(message)) return;
 
     setUpdating(true);
     setError("");
@@ -191,7 +271,10 @@ const AdminOrderDetails = () => {
       );
 
       setOrder(data.order);
-      setSuccess(`Order status updated to ${statusLabels[nextStatus]}.`);
+
+      setSuccess(
+        `Order status updated to ${statusLabels[nextStatus]}.`
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to update order."
@@ -201,18 +284,19 @@ const AdminOrderDetails = () => {
     }
   };
 
-  const retryReceipt = async () => {
+  // Retry either the approval email or payment receipt
+  const retryReceipt = async (
+    emailType: "order_approval" | "payment_receipt",
+    confirmNotAccepted = false
+  ) => {
     if (!order) return;
 
-    if (
-      !window.confirm(
-        `Retry sending the receipt to ${order.customerEmail}?`
-      )
-    ) {
-      return;
-    }
+    const emailLabel =
+      emailType === "order_approval"
+        ? "order approval email"
+        : "payment receipt";
 
-    setRetryingReceipt(true);
+    setRetryingEmailType(emailType);
     setError("");
     setSuccess("");
 
@@ -220,28 +304,32 @@ const AdminOrderDetails = () => {
       const data = await adminRequest<{
         success: boolean;
         message: string;
-        receipt?: Receipt;
+        emailType: "order_approval" | "payment_receipt";
         alreadySent?: boolean;
       }>(`/orders/${order.id}/receipt/retry`, {
         method: "POST",
+        body: JSON.stringify({
+          emailType,
+          ...(confirmNotAccepted && { confirmNotAccepted: true }),
+        }),
       });
 
-      if (data.receipt) {
-        setReceipt(data.receipt);
-      } else {
-        const receiptData = await adminRequest<ReceiptResponse>(
-          `/orders/${order.id}/receipt`
-        );
-        setReceipt(receiptData.receipt);
-      }
+      const receiptData = await adminRequest<ReceiptResponse>(
+        `/orders/${order.id}/receipt`
+      );
 
-      setSuccess(data.message || "Receipt retry submitted.");
+      setApprovalReceipt(receiptData.receipts.order_approval);
+      setPaymentReceipt(receiptData.receipts.payment_receipt);
+
+      setSuccess(data.message || `${emailLabel} retry completed.`);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to retry receipt."
+        err instanceof Error
+          ? err.message
+          : `Unable to retry ${emailLabel}.`
       );
     } finally {
-      setRetryingReceipt(false);
+      setRetryingEmailType(null);
     }
   };
 
@@ -250,13 +338,29 @@ const AdminOrderDetails = () => {
 
     switch (order.status) {
       case "paid":
-        return { label: "Start processing", next: "processing" as const };
+        return {
+          label: "Start processing",
+          next: "processing" as const,
+        };
+
       case "processing":
-        return { label: "Mark as shipped", next: "shipped" as const };
+        return {
+          label: "Mark as shipped",
+          next: "shipped" as const,
+        };
+
       case "shipped":
-        return { label: "Mark fulfilled", next: "fulfilled" as const };
+        return {
+          label: "Mark fulfilled",
+          next: "fulfilled" as const,
+        };
+
       case "pending":
-        return { label: "Cancel pending order", next: "cancelled" as const };
+        return {
+          label: "Cancel pending order",
+          next: "cancelled" as const,
+        };
+
       default:
         return null;
     }
@@ -276,12 +380,15 @@ const AdminOrderDetails = () => {
       <div className="-m-5 min-h-[calc(100vh-76px)] bg-white p-5 sm:-m-8 sm:p-8">
         <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
           <i className="ri-file-search-line text-4xl text-gray-300" />
+
           <h2 className="mt-3 font-semibold text-gray-900">
             Order not found
           </h2>
+
           <p className="mt-1 text-sm text-gray-500">
             {error || "This order could not be found."}
           </p>
+
           <button
             type="button"
             onClick={() => navigate("/admin/orders")}
@@ -298,6 +405,7 @@ const AdminOrderDetails = () => {
 
   return (
     <div className="-m-5 min-h-[calc(100vh-76px)] space-y-6 bg-white p-5 sm:-m-8 sm:p-8">
+      {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <button
@@ -310,9 +418,11 @@ const AdminOrderDetails = () => {
           </button>
 
           <p className="text-sm text-gray-500">Order management</p>
+
           <h1 className="mt-1 text-2xl font-bold text-[#0b294d]">
             {order.orderNumber}
           </h1>
+
           <p className="mt-1 text-sm text-gray-500">
             Placed {formatDate(order.createdAt)}
           </p>
@@ -336,6 +446,30 @@ const AdminOrderDetails = () => {
             </button>
           )}
 
+          {order.status === "pending" && !order.approvedAt && (
+            <button
+              type="button"
+              disabled={updating}
+              onClick={() => void approveOrder()}
+              className="rounded-lg bg-[#0b294d] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {updating ? "Please wait..." : "Approve order"}
+            </button>
+          )}
+
+          {order.status === "pending" &&
+            order.approvedAt &&
+            order.paymentStatus === "pending" && (
+              <button
+                type="button"
+                disabled={updating}
+                onClick={() => void markOrderPaid()}
+                className="rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {updating ? "Please wait..." : "Confirm payment"}
+              </button>
+            )}
+
           <button
             type="button"
             onClick={() => void loadOrder()}
@@ -347,25 +481,30 @@ const AdminOrderDetails = () => {
         </div>
       </div>
 
+      {/* Error message */}
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
+      {/* Success message */}
       {success && (
         <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
           {success}
         </div>
       )}
 
+      {/* Inventory warning */}
       {order.inventoryReviewRequired && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
           <i className="ri-alert-line mt-0.5 text-xl text-amber-700" />
+
           <div>
             <p className="font-semibold text-amber-800">
               Inventory review required
             </p>
+
             <p className="mt-1 text-sm text-amber-700">
               Review the inventory for this order before proceeding with fulfilment.
             </p>
@@ -375,6 +514,7 @@ const AdminOrderDetails = () => {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
+          {/* Ordered products */}
           <section className="rounded-xl border border-gray-200 bg-white">
             <div className="border-b border-gray-100 px-5 py-4">
               <h2 className="font-semibold text-gray-900">
@@ -392,11 +532,14 @@ const AdminOrderDetails = () => {
                     <p className="font-semibold text-gray-900">
                       {item.productName}
                     </p>
+
                     <p className="mt-1 text-sm text-gray-500">
                       Colour: {item.color} · Size: {item.size}
                     </p>
+
                     <p className="mt-1 text-xs text-gray-400">
-                      Quantity: {item.quantity} × {formatMoney(item.unitPricePesewas)}
+                      Quantity: {item.quantity} ×{" "}
+                      {formatMoney(item.unitPricePesewas)}
                     </p>
                   </div>
 
@@ -408,10 +551,21 @@ const AdminOrderDetails = () => {
             </div>
 
             <div className="space-y-3 border-t border-gray-100 bg-white p-5">
-              <MoneyRow label="Subtotal" value={order.subtotalPesewas} />
-              <MoneyRow label="Delivery fee" value={order.deliveryFeePesewas} />
+              <MoneyRow
+                label="Subtotal"
+                value={order.subtotalPesewas}
+              />
+
+              <MoneyRow
+                label="Delivery fee"
+                value={order.deliveryFeePesewas}
+              />
+
               <div className="flex justify-between border-t border-gray-200 pt-3">
-                <span className="font-semibold text-gray-900">Order total</span>
+                <span className="font-semibold text-gray-900">
+                  Order total
+                </span>
+
                 <span className="text-lg font-bold text-[#0b294d]">
                   {formatMoney(order.totalPesewas)}
                 </span>
@@ -419,6 +573,7 @@ const AdminOrderDetails = () => {
             </div>
           </section>
 
+          {/* Payment information */}
           <section className="rounded-xl border border-gray-200 bg-white">
             <div className="border-b border-gray-100 px-5 py-4">
               <h2 className="font-semibold text-gray-900">
@@ -426,9 +581,54 @@ const AdminOrderDetails = () => {
               </h2>
             </div>
 
+            <div className="space-y-3 border-b border-gray-100 p-5">
+              <InfoRow
+                label="Ordering method"
+                value="Guest checkout / manual payment"
+              />
+
+              <InfoRow
+                label="Payment status"
+                value={
+                  order.paymentStatus === "paid"
+                    ? "Payment confirmed"
+                    : "Awaiting payment"
+                }
+              />
+
+              <InfoRow
+                label="Payment confirmed at"
+                value={formatDate(order.paidAt)}
+              />
+
+              {manualPaymentConfirmation && (
+                <div className="mt-4 space-y-3 rounded-lg border border-green-200 bg-green-50 p-4">
+                  <p className="text-sm font-semibold text-green-800">
+                    Manual payment confirmation
+                  </p>
+
+                  <InfoRow
+                    label="Confirmed amount"
+                    value={formatMoney(manualPaymentConfirmation.amountPesewas)}
+                  />
+
+                  <InfoRow
+                    label="Confirmation date"
+                    value={formatDate(manualPaymentConfirmation.confirmedAt)}
+                  />
+
+                  <InfoRow
+                    label="Confirmed by"
+                    value={manualPaymentConfirmation.confirmedBy}
+                  />
+                </div>
+              )}
+            </div>
+
             {payments.length === 0 ? (
               <p className="p-5 text-sm text-gray-500">
-                No payment record is available for this order.
+                No online payment transaction is attached to this order.
+                Manual payment confirmation is tracked above.
               </p>
             ) : (
               <div className="divide-y divide-gray-100">
@@ -441,6 +641,7 @@ const AdminOrderDetails = () => {
                       <p className="font-semibold text-gray-900">
                         {formatMoney(payment.amountPesewas)}
                       </p>
+
                       <span
                         className={`rounded-full px-2.5 py-1 text-xs font-semibold ${paymentStyles[payment.status]}`}
                       >
@@ -448,67 +649,70 @@ const AdminOrderDetails = () => {
                       </span>
                     </div>
 
-                    <InfoRow label="Paystack reference" value={payment.paystackReference} />
-                    <InfoRow label="Transaction ID" value={payment.transactionId || "Not available"} />
-                    <InfoRow label="Payment channel" value={payment.channel || "Not available"} />
-                    <InfoRow label="Currency" value={payment.currency} />
+                    <InfoRow
+                      label="Legacy Paystack reference"
+                      value={payment.paystackReference}
+                    />
+
+                    <InfoRow
+                      label="Transaction ID"
+                      value={payment.transactionId || "Not available"}
+                    />
+
+                    <InfoRow
+                      label="Payment channel"
+                      value={payment.channel || "Not available"}
+                    />
+
+                    <InfoRow
+                      label="Currency"
+                      value={payment.currency}
+                    />
                   </div>
                 ))}
               </div>
             )}
           </section>
 
+          {/* Customer emails */}
           <section className="rounded-xl border border-gray-200 bg-white">
-            <div className="flex flex-col justify-between gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center">
-              <div>
-                <h2 className="font-semibold text-gray-900">
-                  Order receipt
-                </h2>
-                <p className="mt-1 text-xs text-gray-500">
-                  Receipt email delivery information.
-                </p>
-              </div>
+            <div className="border-b border-gray-100 px-5 py-4">
+              <h2 className="font-semibold text-gray-900">
+                Customer emails
+              </h2>
 
-              {receipt && (
-                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">
-                  {receipt.status.replaceAll("_", " ")}
-                </span>
-              )}
+              <p className="mt-1 text-xs text-gray-500">
+                Track and retry each order email separately.
+              </p>
             </div>
 
-            <div className="space-y-3 p-5">
-              <InfoRow label="Recipient" value={order.customerEmail} />
-              <InfoRow label="Attempts" value={String(receipt?.attempts ?? 0)} />
-              <InfoRow
-                label="Last sent"
-                value={formatDate(receipt?.sentAt || null)}
+            <div className="grid gap-5 p-5 lg:grid-cols-2">
+              <ReceiptPanel
+                title="Order approval email"
+                recipient={order.customerEmail}
+                receipt={approvalReceipt}
+                eligible={Boolean(order.approvedAt)}
+                retrying={retryingEmailType === "order_approval"}
+                onRetry={() => void retryReceipt("order_approval")}
+                onRecover={() => void retryReceipt("order_approval", true)}
               />
 
-              {receipt?.lastError && (
-                <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-                  {receipt.lastError}
-                </p>
-              )}
-
-              {["paid", "processing", "shipped", "fulfilled"].includes(order.status) && (
-                <button
-                  type="button"
-                  disabled={retryingReceipt || receipt?.status === "sent"}
-                  onClick={() => void retryReceipt()}
-                  className="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {retryingReceipt
-                    ? "Submitting..."
-                    : receipt?.status === "sent"
-                      ? "Receipt already sent"
-                      : "Retry receipt email"}
-                </button>
-              )}
+              <ReceiptPanel
+                title="Payment receipt"
+                recipient={order.customerEmail}
+                receipt={paymentReceipt}
+                eligible={order.paymentStatus === "paid"}
+                retrying={retryingEmailType === "payment_receipt"}
+                onRetry={() => void retryReceipt("payment_receipt")}
+                onRecover={() => void retryReceipt("payment_receipt", true)}
+              />
             </div>
           </section>
         </div>
 
+        {/* Right column */}
         <div className="space-y-6">
+          {/* Customer information */}
           <section className="rounded-xl border border-gray-200 bg-white p-5">
             <h2 className="font-semibold text-gray-900">
               Customer information
@@ -516,14 +720,20 @@ const AdminOrderDetails = () => {
 
             <div className="mt-4 space-y-4">
               <div>
-                <p className="text-xs text-gray-500">Customer name</p>
+                <p className="text-xs text-gray-500">
+                  Customer name
+                </p>
+
                 <p className="mt-1 font-semibold text-gray-900">
                   {order.customerName}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-gray-500">Email address</p>
+                <p className="text-xs text-gray-500">
+                  Email address
+                </p>
+
                 <a
                   href={`mailto:${order.customerEmail}`}
                   className="mt-1 block break-all text-sm text-[#0b294d] hover:underline"
@@ -533,7 +743,10 @@ const AdminOrderDetails = () => {
               </div>
 
               <div>
-                <p className="text-xs text-gray-500">Phone number</p>
+                <p className="text-xs text-gray-500">
+                  Phone number
+                </p>
+
                 <a
                   href={`tel:${order.customerPhone}`}
                   className="mt-1 block text-sm text-[#0b294d] hover:underline"
@@ -542,18 +755,10 @@ const AdminOrderDetails = () => {
                 </a>
               </div>
 
-              <a
-                href={`https://wa.me/${order.customerPhone.replace(/\D/g, "")}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700"
-              >
-                <i className="ri-whatsapp-line text-lg" />
-                Contact on WhatsApp
-              </a>
             </div>
           </section>
 
+          {/* Delivery information */}
           <section className="rounded-xl border border-gray-200 bg-white p-5">
             <h2 className="font-semibold text-gray-900">
               Delivery information
@@ -561,14 +766,20 @@ const AdminOrderDetails = () => {
 
             <div className="mt-4 space-y-4">
               <div>
-                <p className="text-xs text-gray-500">Region and city</p>
+                <p className="text-xs text-gray-500">
+                  Region and city
+                </p>
+
                 <p className="mt-1 text-sm font-medium text-gray-900">
                   {order.city}, {order.region}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-gray-500">Delivery address</p>
+                <p className="text-xs text-gray-500">
+                  Delivery address
+                </p>
+
                 <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-gray-700">
                   {order.deliveryAddress}
                 </p>
@@ -579,6 +790,7 @@ const AdminOrderDetails = () => {
                   <p className="text-xs text-gray-500">
                     Delivery instructions
                   </p>
+
                   <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-gray-700">
                     {order.deliveryInstructions}
                   </p>
@@ -600,6 +812,7 @@ const AdminOrderDetails = () => {
             </div>
           </section>
 
+          {/* Order timeline */}
           <section className="rounded-xl border border-gray-200 bg-white p-5">
             <h2 className="font-semibold text-gray-900">
               Order timeline
@@ -611,11 +824,19 @@ const AdminOrderDetails = () => {
                 date={formatDate(order.createdAt)}
                 active
               />
+
+              <TimelineItem
+                label="Order approved"
+                date={formatDate(order.approvedAt)}
+                active={Boolean(order.approvedAt)}
+              />
+
               <TimelineItem
                 label="Payment received"
                 date={formatDate(order.paidAt)}
                 active={Boolean(order.paidAt)}
               />
+
               <TimelineItem
                 label="Current status"
                 date={statusLabels[order.status]}
@@ -629,6 +850,169 @@ const AdminOrderDetails = () => {
   );
 };
 
+// Individual email status panel
+const ReceiptPanel = ({
+  title,
+  recipient,
+  receipt,
+  eligible,
+  retrying,
+  onRetry,
+  onRecover,
+}: {
+  title: string;
+  recipient: string;
+  receipt: Receipt | null;
+  eligible: boolean;
+  retrying: boolean;
+  onRetry: () => void;
+  onRecover: () => void;
+}) => {
+  const sent = receipt?.status === "sent";
+  const sending = receipt?.status === "sending";
+  const [recoveryConfirmed, setRecoveryConfirmed] = useState(false);
+
+  const uncertainOutcome =
+    sending &&
+    Boolean(
+      receipt?.lastError?.startsWith("Uncertain sending outcome:")
+    );
+
+  const updatedAt = receipt?.updatedAt
+    ? new Date(receipt.updatedAt).getTime()
+    : NaN;
+
+  const tenMinutes = 10 * 60 * 1000;
+
+  const recoveryAvailable =
+    uncertainOutcome &&
+    Number.isFinite(updatedAt) &&
+    Date.now() - updatedAt >= tenMinutes;
+
+  const recoveryWaiting =
+    uncertainOutcome && !recoveryAvailable;
+
+  return (
+    <div className="space-y-3 rounded-lg border border-gray-200 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-gray-900">
+          {title}
+        </h3>
+
+        <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
+          {receipt?.status
+            ? receipt.status.replaceAll("_", " ")
+            : "Not sent yet"}
+        </span>
+      </div>
+
+      <InfoRow
+        label="Recipient"
+        value={recipient}
+      />
+
+      <InfoRow
+        label="Attempts"
+        value={String(receipt?.attempts ?? 0)}
+      />
+
+      <InfoRow
+        label="Last sent"
+        value={formatDate(receipt?.sentAt ?? null)}
+      />
+
+      {receipt?.lastError && (
+        <p className="rounded-lg bg-red-50 p-3 text-xs text-red-700">
+          {receipt.lastError}
+        </p>
+      )}
+
+      {recoveryWaiting && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <p className="text-xs font-semibold text-amber-800">
+            Email outcome needs verification
+          </p>
+
+          <p className="mt-1 text-xs leading-5 text-amber-700">
+            Wait at least 10 minutes from the last recorded attempt.
+            Then check Resend to confirm whether the email was accepted
+            before authorizing another attempt.
+          </p>
+        </div>
+      )}
+
+      {recoveryAvailable && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <p className="text-xs font-semibold text-amber-800">
+            Manual recovery available
+          </p>
+
+          <p className="mt-1 text-xs leading-5 text-amber-700">
+            This email has an uncertain sending outcome. Check Resend
+            first. Only authorize recovery if Resend confirms that
+            the email was not accepted. Otherwise, the customer could
+            receive duplicate emails.
+          </p>
+        </div>
+      )}
+
+      {!eligible && !sent && (
+        <p className="text-xs text-gray-500">
+          This email becomes available after the required order step.
+        </p>
+      )}
+
+      {recoveryAvailable ? (
+        <div className="space-y-3">
+          <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <input
+              type="checkbox"
+              checked={recoveryConfirmed}
+              onChange={(e) => setRecoveryConfirmed(e.target.checked)}
+              disabled={retrying}
+              className="mt-0.5 h-4 w-4 accent-amber-600"
+            />
+
+            <span className="text-xs leading-5 text-amber-800">
+              I have checked Resend and confirmed that this email was
+              not accepted. I understand that proceeding without checking
+              could send a duplicate email.
+            </span>
+          </label>
+
+          <button
+            type="button"
+            disabled={!eligible || retrying || !recoveryConfirmed}
+            onClick={() => {
+              setRecoveryConfirmed(false);
+              onRecover();
+            }}
+            className="w-full rounded-lg bg-amber-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {retrying ? "Recovering..." : "Authorize email recovery"}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={!eligible || sent || sending || retrying}
+          onClick={onRetry}
+          className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {retrying
+            ? "Sending..."
+            : sent
+              ? "Email already sent"
+              : sending
+                ? "Email is sending..."
+                : "Retry email"}
+        </button>
+      )}
+    </div>
+  );
+};
+
+// Money row
 const MoneyRow = ({
   label,
   value,
@@ -638,10 +1022,14 @@ const MoneyRow = ({
 }) => (
   <div className="flex justify-between gap-4 text-sm">
     <span className="text-gray-500">{label}</span>
-    <span className="font-medium text-gray-800">{formatMoney(value)}</span>
+
+    <span className="font-medium text-gray-800">
+      {formatMoney(value)}
+    </span>
   </div>
 );
 
+// Information row
 const InfoRow = ({
   label,
   value,
@@ -650,13 +1038,17 @@ const InfoRow = ({
   value: string;
 }) => (
   <div className="flex flex-col justify-between gap-1 sm:flex-row sm:gap-4">
-    <span className="text-xs text-gray-500">{label}</span>
+    <span className="text-xs text-gray-500">
+      {label}
+    </span>
+
     <span className="break-all text-sm font-medium text-gray-800 sm:text-right">
       {value}
     </span>
   </div>
 );
 
+// Timeline item
 const TimelineItem = ({
   label,
   date,
@@ -676,9 +1068,15 @@ const TimelineItem = ({
     >
       <i className={active ? "ri-check-line" : "ri-time-line"} />
     </span>
+
     <div>
-      <p className="text-sm font-semibold text-gray-800">{label}</p>
-      <p className="mt-1 text-xs text-gray-500">{date}</p>
+      <p className="text-sm font-semibold text-gray-800">
+        {label}
+      </p>
+
+      <p className="mt-1 text-xs text-gray-500">
+        {date}
+      </p>
     </div>
   </div>
 );

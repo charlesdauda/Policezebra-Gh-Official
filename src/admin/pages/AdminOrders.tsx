@@ -24,6 +24,8 @@ type Order = {
   deliveryFeePesewas: number;
   totalPesewas: number;
   status: OrderStatus;
+  paymentStatus: "pending" | "paid";
+  approvedAt: string | null;
   inventoryReviewRequired: boolean;
   createdAt: string;
 };
@@ -259,7 +261,10 @@ const AdminOrders = () => {
           role="status"
           className="flex items-start gap-3 rounded-md border border-emerald-700/30 bg-emerald-50 p-4 text-[14px] leading-normal text-emerald-800"
         >
-          <i className="ri-checkbox-circle-line mt-0.5 text-[18px]" aria-hidden="true" />
+          <i
+            className="ri-checkbox-circle-line mt-0.5 text-[18px]"
+            aria-hidden="true"
+          />
           <span>{success}</span>
         </div>
       )}
@@ -270,7 +275,10 @@ const AdminOrders = () => {
           role="alert"
           className="flex items-start gap-3 rounded-md border border-red-700/30 bg-red-50 p-4 text-[14px] leading-normal text-red-700"
         >
-          <i className="ri-error-warning-line mt-0.5 text-[18px]" aria-hidden="true" />
+          <i
+            className="ri-error-warning-line mt-0.5 text-[18px]"
+            aria-hidden="true"
+          />
           <span>{error}</span>
         </div>
       )}
@@ -454,11 +462,39 @@ const AdminOrders = () => {
                         </td>
 
                         <td className="px-5 py-4">
-                          <span
-                            className={`inline-block rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] ${statusStyles[order.status]}`}
-                          >
-                            {statusLabels[order.status]}
-                          </span>
+                          <div className="flex flex-col items-start gap-2">
+                            <span
+                              className={`inline-block rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] ${statusStyles[order.status]}`}
+                            >
+                              {statusLabels[order.status]}
+                            </span>
+
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${
+                                order.paymentStatus === "paid"
+                                  ? "border-emerald-700/30 bg-emerald-50 text-emerald-800"
+                                  : "border-amber-700/30 bg-amber-50 text-amber-700"
+                              }`}
+                            >
+                              <i
+                                className={
+                                  order.paymentStatus === "paid"
+                                    ? "ri-checkbox-circle-line"
+                                    : "ri-time-line"
+                                }
+                                aria-hidden="true"
+                              />
+                              {order.paymentStatus === "paid"
+                                ? "Payment confirmed"
+                                : "Awaiting payment"}
+                            </span>
+
+                            {order.approvedAt && (
+                              <span className="text-[10px] font-medium uppercase tracking-[0.04em] text-emerald-700">
+                                Order approved
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="px-5 py-4">
@@ -469,13 +505,18 @@ const AdminOrders = () => {
                               aria-label={`View order ${order.orderNumber}`}
                               className="flex size-9 cursor-pointer items-center justify-center rounded-md border border-(--border) bg-(--white) text-(--navy) transition-colors hover:border-(--navy)"
                             >
-                              <i className="ri-eye-line text-[18px]" aria-hidden="true" />
+                              <i
+                                className="ri-eye-line text-[18px]"
+                                aria-hidden="true"
+                              />
                             </Link>
 
                             {action ? (
                               <button
                                 type="button"
-                                onClick={() => void updateStatus(order, action.next)}
+                                onClick={() =>
+                                  void updateStatus(order, action.next)
+                                }
                                 disabled={updatingId !== null}
                                 className={`flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-3.5 text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
                                   isCancel
@@ -485,7 +526,9 @@ const AdminOrders = () => {
                               >
                                 <i
                                   className={`${
-                                    isUpdating ? "ri-loader-4-line animate-spin" : action.icon
+                                    isUpdating
+                                      ? "ri-loader-4-line animate-spin"
+                                      : action.icon
                                   } text-[16px]`}
                                   aria-hidden="true"
                                 />
@@ -522,7 +565,10 @@ type OrderStatProps = {
   tone: "navy" | "amber" | "emerald";
 };
 
-const toneClasses: Record<OrderStatProps["tone"], { icon: string; value: string }> = {
+const toneClasses: Record<
+  OrderStatProps["tone"],
+  { icon: string; value: string }
+> = {
   navy: { icon: "text-(--navy)", value: "text-(--navy)" },
   amber: { icon: "text-amber-700", value: "text-amber-700" },
   emerald: { icon: "text-emerald-800", value: "text-emerald-800" },

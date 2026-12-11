@@ -15,49 +15,77 @@ const OrderSuccessModal = ({
 }) => {
   useEffect(() => {
     document.body.style.overflow = "hidden";
+
     return () => {
       document.body.style.overflow = "";
     };
   }, []);
 
-  const firstName = name.split(" ")[0];
+  const firstName = name.trim().split(" ")[0];
 
   return (
     <div
-      className="fixed inset-0 z-110 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[3px]"
+      className="fixed inset-0 z-110 flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-[3px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Order placed"
+      aria-labelledby="order-success-title"
     >
-      <div className="w-full max-w-md rounded-xl bg-(--white) p-6 text-center shadow-2xl sm:p-8">
-        <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-(--navy) text-[32px] text-(--white)">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-xl bg-(--white) p-5 text-center shadow-2xl sm:p-6">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-green-100 text-2xl text-green-700">
           <i className="ri-check-line" aria-hidden="true" />
         </span>
 
-        <h2 className="mt-5 text-[26px] font-semibold uppercase leading-none tracking-[0.01em] text-(--black) sm:text-[30px]">
-          Order placed
-        </h2>
-        <p className="mt-3 text-[15px] leading-normal text-(--grey)">
-          Thank you, {firstName}. We have received your order and will send a
-          confirmation to <span className="font-medium text-(--black)">{email}</span>.
+        <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-(--champagne)">
+          Order received
         </p>
 
-        <dl className="mt-6 divide-y divide-(--border) rounded-lg border border-(--border) text-left text-[15px]">
-          <div className="flex items-center justify-between px-4 py-3">
-            <dt className="text-(--grey)">Order number</dt>
-            <dd className="font-semibold text-(--black)">{orderNo}</dd>
+        <h2
+          id="order-success-title"
+          className="mt-1 text-xl font-semibold text-(--black)"
+        >
+          Thank you, {firstName}!
+        </h2>
+
+        <p className="mt-2 text-sm leading-5 text-(--grey)">
+          We’ll email{" "}
+          <strong className="break-all text-(--black)">{email}</strong>{" "}
+          after our team reviews your order.
+        </p>
+
+        <div className="mt-4 rounded-lg bg-(--ivory) px-4 text-left">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-xs text-(--grey)">
+              Order number
+            </span>
+            <strong className="break-all py-3 text-sm text-(--navy)">
+              {orderNo}
+            </strong>
           </div>
-          <div className="flex items-center justify-between px-4 py-3">
-            <dt className="text-(--grey)">Total paid</dt>
-            <dd className="font-semibold text-(--navy)">{ghsFmt(total)}</dd>
+
+          <div className="flex items-center justify-between gap-4 border-t border-(--border) py-3">
+            <span className="text-xs text-(--grey)">Order total</span>
+            <strong className="text-lg text-(--navy)">
+              {ghsFmt(total)}
+            </strong>
           </div>
-        </dl>
+
+          <div className="flex items-center justify-between gap-4 border-t border-(--border) py-3">
+            <span className="text-xs text-(--grey)">Status</span>
+            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
+              Awaiting review · Unpaid
+            </span>
+          </div>
+        </div>
+
+        <p className="mt-3 text-xs text-(--grey)">
+          No payment has been made yet.
+        </p>
 
         <Link
-          to="/shop"
-          className="mt-6 inline-flex h-13 w-full items-center justify-center rounded-md bg-(--navy) text-[15px] font-semibold uppercase tracking-[0.06em] text-(--white) transition-colors hover:bg-[#061a33]"
+          to="/"
+          className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-md bg-(--navy) px-6 text-sm font-semibold uppercase tracking-wide text-white transition-colors hover:bg-[#061a33]"
         >
-          Continue shopping
+          Okay
         </Link>
       </div>
     </div>

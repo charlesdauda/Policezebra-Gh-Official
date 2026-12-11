@@ -8,8 +8,8 @@ const {
   orders,
   orderItems,
   payments,
+  manualPaymentConfirmations,
   orderReceiptEmails,
-  storeSettings,
 } = schema;
 
 const resend = env.RESEND_API_KEY
@@ -76,6 +76,7 @@ function buildReceiptHtml({
   items,
   payment,
   inventoryReviewRequired,
+  manualPayment = false,
 }) {
   const customerName = escapeHtml(order.customerName);
   const orderNumber = escapeHtml(order.orderNumber);
@@ -155,7 +156,9 @@ function buildReceiptHtml({
 
               <p style="margin:0;font-size:14px;line-height:1.8;
                 color:#666666;">
-                Your payment has been successfully verified.
+                ${manualPayment
+                  ? "Your payment has been confirmed by the Police Zebra team."
+                  : "Your payment has been successfully verified."}
                 Your Police Zebra order is confirmed.
                 Keep this email as your order receipt.
               </p>
@@ -265,7 +268,11 @@ function buildReceiptHtml({
                   </td>
                   <td align="right" style="padding:6px 0;font-size:12px;
                     font-weight:600;">
-                    ${escapeHtml(payment?.channel || "Mobile Money")}
+                    ${escapeHtml(
+                      manualPayment
+                        ? "Manual payment (confirmed by Police Zebra)"
+                        : payment?.channel || "Mobile Money"
+                    )}
                   </td>
                 </tr>
 
@@ -279,15 +286,17 @@ function buildReceiptHtml({
                   </td>
                 </tr>
 
-                <tr>
-                  <td style="padding:6px 0;font-size:12px;color:#777;">
-                    Paystack reference
-                  </td>
-                  <td align="right" style="padding:6px 0;font-size:11px;
-                    font-weight:600;word-break:break-all;">
-                    ${paymentReference}
-                  </td>
-                </tr>
+                ${!manualPayment ? `
+                  <tr>
+                    <td style="padding:6px 0;font-size:12px;color:#777;">
+                      Paystack reference
+                    </td>
+                    <td align="right" style="padding:6px 0;font-size:11px;
+                      font-weight:600;word-break:break-all;">
+                      ${paymentReference}
+                    </td>
+                  </tr>
+                ` : ""}
 
               </table>
 
@@ -362,6 +371,12 @@ function buildReceiptHtml({
                 STYLE. CONFIDENCE. IDENTITY.
               </div>
 
+              ${manualPayment ? `
+                <p style="margin:16px 0 0;font-size:12px;color:#e2e7ed;">
+                  Police Zebra contact: <strong>+233546272444</strong>
+                </p>
+              ` : ""}
+
               <p style="margin:18px 0 0;font-size:10px;
                 color:#c5ced8;">
                 This is an automated order confirmation and payment receipt.
@@ -380,7 +395,7 @@ function buildReceiptHtml({
 `;
 }
 
-function buildReceiptText({ order, items, payment }) {
+function buildReceiptText({ order, items, payment, manualPayment = false }) {
   const lines = items.map((item) =>
     `${item.productName} | ${item.color} | ${item.size} | Qty: ${item.quantity} | ${money(item.totalPricePesewas)}`,
   );
@@ -390,7 +405,9 @@ function buildReceiptText({ order, items, payment }) {
     "PAYMENT CONFIRMED",
     "",
     `Thank you, ${order.customerName}.`,
-    "Your payment has been verified and your order is confirmed.",
+    manualPayment
+      ? "Your payment has been confirmed by the Police Zebra team."
+      : "Your payment has been verified and your order is confirmed.",
     "",
     `Order number: ${order.orderNumber}`,
     `Order date: ${formatDate(order.createdAt)}`,
@@ -403,9 +420,14 @@ function buildReceiptText({ order, items, payment }) {
     `Total paid: ${money(order.totalPesewas)}`,
     "",
     "PAYMENT DETAILS",
-    `Payment method: ${payment?.channel || "Mobile Money"}`,
+    `Payment method: ${
+      manualPayment
+        ? "Manual payment (confirmed by Police Zebra)"
+        : payment?.channel || "Mobile Money"
+    }`,
     "Payment status: PAID",
-    `Paystack reference: ${order.reference}`,
+    ...(manualPayment ? [] : [`Paystack reference: ${order.reference}`]),
+    ...(manualPayment ? ["Police Zebra contact: +233546272444"] : []),
     "",
     "DELIVERY DETAILS",
     order.customerName,
@@ -580,77 +602,117 @@ export async function sendOrderPaidEmail({
     };
   }
 
-  try {
-    const receiptData = {
-      order,
-      items,
-      payment,
-      inventoryReviewRequired:
-        inventoryReviewRequired ||
-        order.inventoryReviewRequired,
-    };
+  const receiptData = {
+    order,
+    items,
+    payment,
+    inventoryReviewRequired:
+      inventoryReviewRequired ||
+      order.inventoryReviewRequired,
+  };
 
-    const result = await resend.emails.send({
+  let result;
+
+  // First, ask Resend to send the email.
+  try {
+    result = await resend.emails.send({
       from: env.EMAIL_FROM,
       to: recipientEmail,
       subject: `Your Police Zebra order ${order.orderNumber} is confirmed`,
       html: buildReceiptHtml(receiptData),
       text: buildReceiptText(receiptData),
     });
-
-    if (result.error) {
-      throw new Error(
-        result.error.message ||
-        "Resend could not send the order receipt.",
-      );
-    }
-
-    if (!result.data?.id) {
-      throw new Error(
-        "Resend did not return an email ID. Delivery could not be confirmed.",
-      );
-    }
-
-    await db
-      .update(orderReceiptEmails)
-      .set({
-        status: "sent",
-        resendEmailId: result.data.id,
-        lastError: null,
-        sentAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(orderReceiptEmails.id, receipt.id));
-
-    console.log(
-      `Police Zebra receipt submitted successfully. Order: ${orderNumber}, Recipient: ${recipientEmail}, Resend ID: ${result.data.id}`,
-    );
-
-    return {
-      sent: true,
-      id: result.data.id,
-      orderNumber,
-    };
   } catch (error) {
+    // A network or unexpected error may occur after Resend
+    // has already accepted the email. Keep the status as sending.
     const errorMessage =
       error?.message || "Unknown receipt email error.";
 
-    // Preserve the payment. Only the receipt status becomes failed.
     await db
       .update(orderReceiptEmails)
       .set({
-        status: "failed",
-        lastError: errorMessage.slice(0, 5000),
+        lastError: `Uncertain sending outcome: ${errorMessage}`.slice(0, 5000),
         updatedAt: new Date(),
       })
       .where(eq(orderReceiptEmails.id, receipt.id));
 
     console.error(
-      `Police Zebra receipt failed. Order: ${orderNumber}. Reason: ${errorMessage}`,
+      `Police Zebra receipt outcome is uncertain. Order: ${orderNumber}. Reason: ${errorMessage}`,
     );
 
-    throw error;
+    throw new Error(
+      "The email sending outcome is uncertain. Check Resend before retrying.",
+    );
   }
+
+  // A returned 4xx error is a definite API rejection.
+  if (result.error) {
+    const errorMessage =
+      result.error.message || "Resend could not send the order receipt.";
+
+    const statusCode = Number(result.error.statusCode);
+
+    if (statusCode >= 400 && statusCode < 500) {
+      await db
+        .update(orderReceiptEmails)
+        .set({
+          status: "failed",
+          lastError: errorMessage.slice(0, 5000),
+          updatedAt: new Date(),
+        })
+        .where(eq(orderReceiptEmails.id, receipt.id));
+    } else {
+      // A server-side or unclassified error may have an uncertain outcome.
+      await db
+        .update(orderReceiptEmails)
+        .set({
+          lastError: `Uncertain sending outcome: ${errorMessage}`.slice(0, 5000),
+          updatedAt: new Date(),
+        })
+        .where(eq(orderReceiptEmails.id, receipt.id));
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  // Without a Resend ID, we cannot safely establish acceptance.
+  if (!result.data?.id) {
+    await db
+      .update(orderReceiptEmails)
+      .set({
+        lastError:
+          "Uncertain sending outcome: Resend returned no email ID. Sending outcome is uncertain.",
+        updatedAt: new Date(),
+      })
+      .where(eq(orderReceiptEmails.id, receipt.id));
+
+    throw new Error(
+      "Resend returned no email ID. Check Resend before retrying.",
+    );
+  }
+
+  // Only mark the email as sent after Resend returns an ID.
+  // This update is deliberately outside the sending catch block.
+  await db
+    .update(orderReceiptEmails)
+    .set({
+      status: "sent",
+      resendEmailId: result.data.id,
+      lastError: null,
+      sentAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(orderReceiptEmails.id, receipt.id));
+
+  console.log(
+    `Police Zebra receipt submitted successfully. Order: ${orderNumber}, Recipient: ${recipientEmail}, Resend ID: ${result.data.id}`,
+  );
+
+  return {
+    sent: true,
+    id: result.data.id,
+    orderNumber,
+  };
 }
 
 export async function sendOrderApprovalEmail({ orderNumber }) {
@@ -696,43 +758,6 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
   if (items.length === 0) {
     throw new Error("Cannot send approval email: the order has no items.");
   }
-
-  const [settings] = await db
-    .select()
-    .from(storeSettings)
-    .where(eq(storeSettings.id, "main"))
-    .limit(1);
-
-  const whatsappNumber = String(settings?.whatsappNumber || "").trim();
-
-  if (!whatsappNumber) {
-    throw new Error(
-      "Cannot send approval email: the store WhatsApp number is missing from store settings.",
-    );
-  }
-
-  // Convert the stored WhatsApp number into the international format
-  // required by WhatsApp's wa.me links.
-  let whatsappDigits = whatsappNumber.replace(/\D/g, "");
-
-  if (whatsappDigits.startsWith("0")) {
-    whatsappDigits = `233${whatsappDigits.slice(1)}`;
-  }
-
-  if (
-    whatsappDigits.length < 10 ||
-    whatsappDigits.length > 15
-  ) {
-    throw new Error(
-      "The WhatsApp number in store settings is invalid.",
-    );
-  }
-
-  const whatsappLink =
-    `https://wa.me/${whatsappDigits}?text=` +
-    encodeURIComponent(
-      `Hello Police Zebra, I am following up on my approved order ${order.orderNumber}.`,
-    );
 
   const itemRows = items.map((item) => `
     <tr>
@@ -782,8 +807,8 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
 
             <p style="font-size:14px;line-height:1.8;color:#666;">
               Your Police Zebra order has been reviewed and approved.
-              Please contact our team on WhatsApp to arrange payment
-              and delivery.
+              Our team will contact you shortly to arrange payment and delivery.
+              Your order is approved but has not yet been paid for.
             </p>
           </td>
         </tr>
@@ -836,23 +861,13 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
         <tr>
           <td style="padding:10px 30px 30px;text-align:center;">
             <h2 style="font-size:17px;color:${BRAND.navy};">
-              Arrange Your Payment
+              What happens next?
             </h2>
 
             <p style="font-size:13px;line-height:1.8;color:#666;">
-              Contact us on WhatsApp to discuss payment and delivery
-              arrangements. Your order has been approved but is not yet paid.
-            </p>
-
-            <a href="${escapeHtml(whatsappLink)}"
-              style="display:inline-block;margin-top:12px;padding:14px 25px;
-              background:${BRAND.navy};color:#fff;text-decoration:none;
-              font-size:13px;font-weight:700;border-radius:4px;">
-              CONTACT US ON WHATSAPP
-            </a>
-
-            <p style="margin-top:14px;font-size:12px;color:#777;">
-              WhatsApp: ${escapeHtml(whatsappNumber)}
+              A member of the Police Zebra team will contact you using the
+              phone number provided with your order to arrange payment and delivery.
+              No payment has been collected yet.
             </p>
           </td>
         </tr>
@@ -876,8 +891,8 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
     "ORDER APPROVED",
     "",
     `Hello ${order.customerName},`,
-    "Your order has been approved.",
-    "Contact us on WhatsApp to arrange payment and delivery.",
+    "Your order has been reviewed and approved.",
+    "The Police Zebra team will contact you shortly using the phone number provided with your order to arrange payment and delivery.",
     "",
     `Order number: ${order.orderNumber}`,
     "",
@@ -890,9 +905,7 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
     `Delivery fee: ${money(order.deliveryFeePesewas)}`,
     `TOTAL DUE: ${money(order.totalPesewas)}`,
     "",
-    "Your order has been approved but is not yet paid.",
-    `WhatsApp: ${whatsappNumber}`,
-    `Contact us: ${whatsappLink}`,
+    "Your order has been approved but no payment has been collected yet.",
     "",
     "Thank you for choosing Police Zebra.",
   ].join("\n");
@@ -971,62 +984,350 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
     };
   }
 
+  let result;
+
+  // Send the approval email through Resend.
   try {
-    const result = await resend.emails.send({
+    result = await resend.emails.send({
       from: env.EMAIL_FROM,
       to: recipientEmail,
       subject: `Your Police Zebra order ${order.orderNumber} has been approved`,
       html,
       text: textBody,
     });
-
-    if (result.error) {
-      throw new Error(
-        result.error.message || "Resend could not send the approval email.",
-      );
-    }
-
-    if (!result.data?.id) {
-      throw new Error("Resend did not return an email ID.");
-    }
-
-    await db
-      .update(orderReceiptEmails)
-      .set({
-        status: "sent",
-        resendEmailId: result.data.id,
-        lastError: null,
-        sentAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(orderReceiptEmails.id, receipt.id));
-
-    console.log(
-      `Police Zebra approval email submitted. Order: ${orderNumber}, Resend ID: ${result.data.id}`,
-    );
-
-    return {
-      sent: true,
-      id: result.data.id,
-      orderNumber,
-    };
   } catch (error) {
     const errorMessage =
       error?.message || "Unknown approval email error.";
 
+    // The request may have reached Resend even if the connection failed.
+    // Keep the record as sending until the outcome is investigated.
     await db
       .update(orderReceiptEmails)
       .set({
-        status: "failed",
-        lastError: errorMessage.slice(0, 5000),
+        lastError: `Uncertain sending outcome: ${errorMessage}`.slice(0, 5000),
         updatedAt: new Date(),
       })
       .where(eq(orderReceiptEmails.id, receipt.id));
 
     console.error(
-      `Police Zebra approval email failed. Order: ${orderNumber}. Reason: ${errorMessage}`,
+      `Police Zebra approval email outcome is uncertain. Order: ${orderNumber}. Reason: ${errorMessage}`,
     );
 
-    throw error;
+    throw new Error(
+      "The approval email sending outcome is uncertain. Check Resend before retrying.",
+    );
   }
+
+  if (result.error) {
+    const errorMessage =
+      result.error.message || "Resend could not send the approval email.";
+
+    const statusCode = Number(result.error.statusCode);
+
+    if (statusCode >= 400 && statusCode < 500) {
+      await db
+        .update(orderReceiptEmails)
+        .set({
+          status: "failed",
+          lastError: errorMessage.slice(0, 5000),
+          updatedAt: new Date(),
+        })
+        .where(eq(orderReceiptEmails.id, receipt.id));
+    } else {
+      await db
+        .update(orderReceiptEmails)
+        .set({
+          lastError: `Uncertain sending outcome: ${errorMessage}`.slice(0, 5000),
+          updatedAt: new Date(),
+        })
+        .where(eq(orderReceiptEmails.id, receipt.id));
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  if (!result.data?.id) {
+    await db
+      .update(orderReceiptEmails)
+      .set({
+        lastError:
+          "Uncertain sending outcome: Resend returned no email ID. Sending outcome is uncertain.",
+        updatedAt: new Date(),
+      })
+      .where(eq(orderReceiptEmails.id, receipt.id));
+
+    throw new Error(
+      "Resend returned no email ID. Check Resend before retrying.",
+    );
+  }
+
+  // Record successful submission separately from the sending request.
+  await db
+    .update(orderReceiptEmails)
+    .set({
+      status: "sent",
+      resendEmailId: result.data.id,
+      lastError: null,
+      sentAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(orderReceiptEmails.id, receipt.id));
+
+  console.log(
+    `Police Zebra approval email submitted. Order: ${orderNumber}, Resend ID: ${result.data.id}`,
+  );
+
+  return {
+    sent: true,
+    id: result.data.id,
+    orderNumber,
+  };
+}
+
+export async function sendManualPaymentReceiptEmail({ orderNumber }) {
+  if (!env.RESEND_API_KEY || !env.EMAIL_FROM || !resend) {
+    throw new Error(
+      "Email configuration is incomplete. Check RESEND_API_KEY and EMAIL_FROM.",
+    );
+  }
+
+  if (!orderNumber) {
+    throw new Error("Order number is required.");
+  }
+
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.orderNumber, orderNumber))
+    .limit(1);
+
+  if (!order) {
+    throw new Error(`Order ${orderNumber} was not found.`);
+  }
+
+  if (order.paymentStatus !== "paid") {
+    throw new Error(
+      "Cannot send a payment receipt for an order that is not marked as paid.",
+    );
+  }
+
+  // Confirm that payment was recorded through the manual admin workflow.
+  const [confirmation] = await db
+    .select()
+    .from(manualPaymentConfirmations)
+    .where(eq(manualPaymentConfirmations.orderId, order.id))
+    .limit(1);
+
+  if (!confirmation) {
+    throw new Error(
+      "Cannot send manual payment receipt: payment confirmation record was not found.",
+    );
+  }
+
+  if (Number(confirmation.amountPesewas) !== Number(order.totalPesewas)) {
+    throw new Error(
+      "Manual payment confirmation amount does not match the order total.",
+    );
+  }
+
+  const recipientEmail = order.customerEmail.trim().toLowerCase();
+
+  const items = await db
+    .select()
+    .from(orderItems)
+    .where(eq(orderItems.orderId, order.id));
+
+  if (items.length === 0) {
+    throw new Error(
+      `Cannot send receipt: order ${orderNumber} has no saved items.`,
+    );
+  }
+
+  // Create or retrieve the payment receipt tracking record.
+  await db
+    .insert(orderReceiptEmails)
+    .values({
+      orderId: order.id,
+      emailType: "payment_receipt",
+      recipientEmail,
+      status: "pending",
+    })
+    .onConflictDoNothing({
+      target: [
+        orderReceiptEmails.orderId,
+        orderReceiptEmails.emailType,
+      ],
+    });
+
+  const [receipt] = await db
+    .select()
+    .from(orderReceiptEmails)
+    .where(
+      and(
+        eq(orderReceiptEmails.orderId, order.id),
+        eq(orderReceiptEmails.emailType, "payment_receipt"),
+      ),
+    )
+    .limit(1);
+
+  if (!receipt) {
+    throw new Error(
+      "Could not create or retrieve the payment receipt tracking record.",
+    );
+  }
+
+  // Atomically claim the receipt to prevent duplicate sends.
+  const [claimedReceipt] = await db
+    .update(orderReceiptEmails)
+    .set({
+      status: "sending",
+      attempts: sql`${orderReceiptEmails.attempts} + 1`,
+      recipientEmail,
+      lastError: null,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(orderReceiptEmails.id, receipt.id),
+        inArray(orderReceiptEmails.status, ["pending", "failed"]),
+      ),
+    )
+    .returning({
+      id: orderReceiptEmails.id,
+    });
+
+  if (!claimedReceipt) {
+    const [currentReceipt] = await db
+      .select()
+      .from(orderReceiptEmails)
+      .where(eq(orderReceiptEmails.id, receipt.id))
+      .limit(1);
+
+    if (currentReceipt?.status === "sent") {
+      return {
+        sent: true,
+        alreadySent: true,
+        id: currentReceipt.resendEmailId,
+        orderNumber,
+      };
+    }
+
+    return {
+      sent: false,
+      alreadyInProgress: currentReceipt?.status === "sending",
+      orderNumber,
+    };
+  }
+
+  const receiptData = {
+    order,
+    items,
+    payment: null,
+    inventoryReviewRequired: false,
+    manualPayment: true,
+  };
+
+  let result;
+
+  // First, ask Resend to send the manual payment receipt.
+  try {
+    result = await resend.emails.send({
+      from: env.EMAIL_FROM,
+      to: recipientEmail,
+      subject: `Payment receipt for your Police Zebra order ${order.orderNumber}`,
+      html: buildReceiptHtml(receiptData),
+      text: buildReceiptText(receiptData),
+    });
+  } catch (error) {
+    const errorMessage =
+      error?.message || "Unknown manual payment receipt email error.";
+
+    // A network or unexpected error may occur after Resend
+    // has already accepted the email. Keep the status as sending.
+    await db
+      .update(orderReceiptEmails)
+      .set({
+        lastError: `Uncertain sending outcome: ${errorMessage}`.slice(0, 5000),
+        updatedAt: new Date(),
+      })
+      .where(eq(orderReceiptEmails.id, receipt.id));
+
+    console.error(
+      `Police Zebra manual payment receipt outcome is uncertain. Order: ${orderNumber}. Reason: ${errorMessage}`,
+    );
+
+    throw new Error(
+      "The manual payment receipt sending outcome is uncertain. Check Resend before retrying.",
+    );
+  }
+
+  // A returned 4xx error is a definite API rejection.
+  if (result.error) {
+    const errorMessage =
+      result.error.message ||
+      "Resend could not send the manual payment receipt.";
+
+    const statusCode = Number(result.error.statusCode);
+
+    if (statusCode >= 400 && statusCode < 500) {
+      await db
+        .update(orderReceiptEmails)
+        .set({
+          status: "failed",
+          lastError: errorMessage.slice(0, 5000),
+          updatedAt: new Date(),
+        })
+        .where(eq(orderReceiptEmails.id, receipt.id));
+    } else {
+      // Server-side or unclassified errors may have an uncertain outcome.
+      await db
+        .update(orderReceiptEmails)
+        .set({
+          lastError: `Uncertain sending outcome: ${errorMessage}`.slice(0, 5000),
+          updatedAt: new Date(),
+        })
+        .where(eq(orderReceiptEmails.id, receipt.id));
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  // Without a Resend ID, acceptance cannot be safely established.
+  if (!result.data?.id) {
+    await db
+      .update(orderReceiptEmails)
+      .set({
+        lastError:
+          "Uncertain sending outcome: Resend returned no email ID. Sending outcome is uncertain.",
+        updatedAt: new Date(),
+      })
+      .where(eq(orderReceiptEmails.id, receipt.id));
+
+    throw new Error(
+      "Resend returned no email ID. Check Resend before retrying.",
+    );
+  }
+
+  // Only mark the receipt as sent after Resend returns an ID.
+  // Keep this database update outside the sending catch block.
+  await db
+    .update(orderReceiptEmails)
+    .set({
+      status: "sent",
+      resendEmailId: result.data.id,
+      lastError: null,
+      sentAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(orderReceiptEmails.id, receipt.id));
+
+  console.log(
+    `Police Zebra manual payment receipt submitted successfully. Order: ${orderNumber}, Recipient: ${recipientEmail}, Resend ID: ${result.data.id}`,
+  );
+
+  return {
+    sent: true,
+    id: result.data.id,
+    orderNumber,
+  };
 }

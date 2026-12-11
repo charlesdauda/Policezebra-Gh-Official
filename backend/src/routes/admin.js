@@ -12,6 +12,7 @@ import { releaseOrderReservation } from "../services/orders.js";
 import {
   sendOrderPaidEmail,
   sendOrderApprovalEmail,
+  sendManualPaymentReceiptEmail,
 } from "../services/email.js";
 import {
   createAdminNotification,
@@ -68,6 +69,7 @@ const {
   products,
   productVariants,
   orderReceiptEmails,
+  manualPaymentConfirmations,
   storeSettings,
   notifications,
 } = schema;
@@ -625,7 +627,8 @@ router.get("/payments", requireAdmin, async (req, res, next) => {
       throw new HttpError(400, "Invalid payment status.");
     }
 
-    const rows = await db
+    // Existing Paystack transactions
+    const paystackRows = await db
       .select({
         payment: payments,
         orderNumber: orders.orderNumber,
@@ -640,7 +643,68 @@ router.get("/payments", requireAdmin, async (req, res, next) => {
       .orderBy(desc(payments.createdAt))
       .limit(500);
 
-    res.json({ payments: rows });
+    // Manually confirmed payments
+    const manualRows =
+      !status || status === "success"
+        ? await db
+            .select({
+              confirmation: manualPaymentConfirmations,
+              orderId: orders.id,
+              orderNumber: orders.orderNumber,
+              customerName: orders.customerName,
+              customerEmail: orders.customerEmail,
+              customerPhone: orders.customerPhone,
+              orderStatus: orders.status,
+            })
+            .from(manualPaymentConfirmations)
+            .innerJoin(
+              orders,
+              eq(manualPaymentConfirmations.orderId, orders.id)
+            )
+            .orderBy(desc(manualPaymentConfirmations.confirmedAt))
+            .limit(500)
+        : [];
+
+    const normalizedManualRows = manualRows.map((row) => ({
+      payment: {
+        id: `manual-${row.confirmation.id}`,
+        orderId: row.orderId,
+        paystackReference: null,
+        transactionId: null,
+        amountPesewas: row.confirmation.amountPesewas,
+        currency: "GHS",
+        channel: "manual",
+        status: "success",
+        source: "manual",
+        createdAt: row.confirmation.confirmedAt,
+      },
+      orderNumber: row.orderNumber,
+      customerName: row.customerName,
+      customerEmail: row.customerEmail,
+      customerPhone: row.customerPhone,
+      orderStatus: row.orderStatus,
+    }));
+
+    const normalizedPaystackRows = paystackRows.map((row) => ({
+      ...row,
+      payment: {
+        ...row.payment,
+        source: "paystack",
+      },
+    }));
+
+    const combinedRows = [
+      ...normalizedPaystackRows,
+      ...normalizedManualRows,
+    ]
+      .sort(
+        (a, b) =>
+          new Date(b.payment.createdAt).getTime() -
+          new Date(a.payment.createdAt).getTime()
+      )
+      .slice(0, 500);
+
+    res.json({ payments: combinedRows });
   } catch (error) {
     next(error);
   }
@@ -807,6 +871,7 @@ router.get("/orders/:id", requireAdmin, async (req, res, next) => {
       .from(orderItems)
       .where(eq(orderItems.orderId, order.id));
 
+    // Existing Paystack payment records
     const paymentRows = await db
       .select({
         paystackReference: payments.paystackReference,
@@ -819,10 +884,39 @@ router.get("/orders/:id", requireAdmin, async (req, res, next) => {
       .from(payments)
       .where(eq(payments.orderId, order.id));
 
+    // Manual payment confirmation and the admin who recorded it
+    const [manualConfirmationRow] = await db
+      .select({
+        id: manualPaymentConfirmations.id,
+        amountPesewas: manualPaymentConfirmations.amountPesewas,
+        confirmedAt: manualPaymentConfirmations.confirmedAt,
+        adminEmail: adminUsers.email,
+      })
+      .from(manualPaymentConfirmations)
+      .innerJoin(
+        adminUsers,
+        eq(
+          manualPaymentConfirmations.confirmedBy,
+          adminUsers.id
+        )
+      )
+      .where(
+        eq(manualPaymentConfirmations.orderId, order.id)
+      )
+      .limit(1);
+
     res.json({
       order,
       items,
       payments: paymentRows,
+      manualPaymentConfirmation: manualConfirmationRow
+        ? {
+            id: manualConfirmationRow.id,
+            amountPesewas: manualConfirmationRow.amountPesewas,
+            confirmedAt: manualConfirmationRow.confirmedAt,
+            confirmedBy: manualConfirmationRow.adminEmail,
+          }
+        : null,
     });
   } catch (error) {
     next(error);
@@ -915,6 +1009,144 @@ router.post(
 );
 
 // ==========================================
+// CONFIRM MANUAL ORDER PAYMENT
+// ==========================================
+
+router.post(
+  "/orders/:id/mark-paid",
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const confirmedOrder = await db.transaction(async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(orders)
+          .where(eq(orders.id, req.params.id))
+          .for("update")
+          .limit(1);
+
+        if (!existing) {
+          throw new HttpError(404, "Order not found.");
+        }
+
+        if (!existing.approvedAt || !existing.approvedBy) {
+          throw new HttpError(
+            409,
+            "This order must be approved before payment can be confirmed.",
+          );
+        }
+
+        if (existing.paymentStatus !== "pending") {
+          throw new HttpError(
+            409,
+            "This order has already been marked as paid.",
+          );
+        }
+
+        if (existing.status !== "pending") {
+          throw new HttpError(
+            409,
+            "This order cannot be paid in its current status.",
+          );
+        }
+
+        const [existingConfirmation] = await tx
+          .select()
+          .from(manualPaymentConfirmations)
+          .where(
+            eq(manualPaymentConfirmations.orderId, existing.id),
+          )
+          .limit(1);
+
+        if (existingConfirmation) {
+          throw new HttpError(
+            409,
+            "Payment confirmation already exists for this order.",
+          );
+        }
+
+        const now = new Date();
+
+        await tx.insert(manualPaymentConfirmations).values({
+          orderId: existing.id,
+          amountPesewas: existing.totalPesewas,
+          confirmedBy: req.admin.id,
+          confirmedAt: now,
+        });
+
+        const [updated] = await tx
+          .update(orders)
+          .set({
+            paymentStatus: "paid",
+            status: "paid",
+            paidAt: now,
+            updatedAt: now,
+          })
+          .where(eq(orders.id, existing.id))
+          .returning();
+
+        return updated;
+      });
+
+      // Create the admin notification separately.
+      // A notification failure must never undo a confirmed payment.
+      try {
+        const notificationSettings = (
+          await getStoreNotificationSettings(db)
+        ).notificationSettings;
+
+        if (notificationSettings.successfulPayments) {
+          await createAdminNotification(db, {
+            type: "successful_payment",
+            title: "Payment confirmed",
+            message: `Manual payment confirmed for order ${confirmedOrder.orderNumber}.`,
+            targetUrl: `/admin/orders/${confirmedOrder.id}`,
+            entityId: confirmedOrder.id,
+            dedupeKey: `successful_payment:${confirmedOrder.id}`,
+          });
+        }
+      } catch (notificationError) {
+        console.error(
+          `Admin notification failed for manually paid order ${confirmedOrder.orderNumber}:`,
+          notificationError,
+        );
+      }
+
+      // Send the manual payment receipt after the payment
+      // transaction has successfully committed.
+      let emailResult = null;
+
+      try {
+        emailResult = await sendManualPaymentReceiptEmail({
+          orderNumber: confirmedOrder.orderNumber,
+        });
+      } catch (emailError) {
+        console.error(
+          `Payment was confirmed but receipt email failed for order ${confirmedOrder.orderNumber}:`,
+          emailError,
+        );
+
+        emailResult = {
+          sent: false,
+          error:
+            emailError?.message ||
+            "Payment receipt email failed.",
+        };
+      }
+
+      return res.json({
+        success: true,
+        message: "Payment confirmed successfully.",
+        order: confirmedOrder,
+        email: emailResult,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// ==========================================
 // ORDER RECEIPT STATUS
 // ==========================================
 
@@ -933,23 +1165,25 @@ router.get(
         throw new HttpError(404, "Order not found.");
       }
 
-      const [receipt] = await db
+      const receipts = await db
         .select()
         .from(orderReceiptEmails)
-        .where(eq(orderReceiptEmails.orderId, order.id))
-        .limit(1);
+        .where(eq(orderReceiptEmails.orderId, order.id));
+
+      const receiptByType = {
+        order_approval: receipts.find(
+          (receipt) => receipt.emailType === "order_approval",
+        ) || null,
+
+        payment_receipt: receipts.find(
+          (receipt) => receipt.emailType === "payment_receipt",
+        ) || null,
+      };
 
       res.json({
         orderNumber: order.orderNumber,
         customerEmail: order.customerEmail,
-
-        receipt: receipt || {
-          status: "not_sent",
-          attempts: 0,
-          lastError: null,
-          resendEmailId: null,
-          sentAt: null,
-        },
+        receipts: receiptByType,
       });
     } catch (error) {
       next(error);
@@ -958,7 +1192,7 @@ router.get(
 );
 
 // ==========================================
-// RETRY ORDER RECEIPT
+// RETRY ORDER EMAIL
 // ==========================================
 
 router.post(
@@ -966,6 +1200,17 @@ router.post(
   requireAdmin,
   async (req, res, next) => {
     try {
+      const { emailType, confirmNotAccepted } = z
+        .object({
+          emailType: z.enum([
+            "order_approval",
+            "payment_receipt",
+          ]),
+          confirmNotAccepted: z.boolean().default(false),
+        })
+        .strict()
+        .parse(req.body);
+
       const [order] = await db
         .select()
         .from(orders)
@@ -976,55 +1221,141 @@ router.post(
         throw new HttpError(404, "Order not found.");
       }
 
-      if (
-        !["paid", "processing", "shipped", "fulfilled"].includes(
-          order.status,
-        )
-      ) {
-        throw new HttpError(
-          409,
-          "A receipt can only be sent for a successfully paid order.",
-        );
-      }
-
       const [receipt] = await db
         .select()
         .from(orderReceiptEmails)
-        .where(eq(orderReceiptEmails.orderId, order.id))
+        .where(
+          and(
+            eq(orderReceiptEmails.orderId, order.id),
+            eq(orderReceiptEmails.emailType, emailType),
+          ),
+        )
         .limit(1);
 
       if (receipt?.status === "sent") {
         return res.json({
           success: true,
-          message: "This order's receipt has already been sent.",
+          message: "This email has already been sent.",
           alreadySent: true,
+          emailType,
           resendEmailId: receipt.resendEmailId,
         });
       }
 
       if (receipt?.status === "sending") {
-        throw new HttpError(
-          409,
-          "A receipt sending attempt is already in progress.",
-        );
+        const tenMinutesAgo = Date.now() - 10 * 60 * 1000;
+
+        if (
+          !receipt.updatedAt ||
+          new Date(receipt.updatedAt).getTime() > tenMinutesAgo
+        ) {
+          throw new HttpError(
+            409,
+            "This email attempt is too recent to recover. Wait at least 10 minutes, then check Resend again.",
+          );
+        }
+
+        const uncertainOutcome =
+          receipt.lastError?.startsWith(
+            "Uncertain sending outcome:",
+          );
+
+        if (!confirmNotAccepted || !uncertainOutcome) {
+          throw new HttpError(
+            409,
+            uncertainOutcome
+              ? "This email has an uncertain sending outcome. Check Resend before authorizing a retry."
+              : "This email sending attempt is already in progress.",
+          );
+        }
+
+        // Only recover an uncertain attempt after an admin
+        // confirms that Resend did not accept the email.
+        const [recovered] = await db
+          .update(orderReceiptEmails)
+          .set({
+            status: "failed",
+            lastError:
+              "Admin confirmed Resend did not accept the previous attempt. Recovery authorized.",
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(orderReceiptEmails.id, receipt.id),
+              eq(orderReceiptEmails.status, "sending"),
+              sql`${orderReceiptEmails.lastError} LIKE 'Uncertain sending outcome:%'`,
+            ),
+          )
+          .returning({ id: orderReceiptEmails.id });
+
+        if (!recovered) {
+          throw new HttpError(
+            409,
+            "The email status changed. Refresh and check the email record before retrying.",
+          );
+        }
       }
 
-      const result = await sendOrderPaidEmail({
-        email: order.customerEmail,
-        name: order.customerName,
-        orderNumber: order.orderNumber,
-        amountPesewas: order.totalPesewas,
-        inventoryReviewRequired: order.inventoryReviewRequired,
-      });
+      let result;
+
+      if (emailType === "order_approval") {
+        if (!order.approvedAt || !order.approvedBy) {
+          throw new HttpError(
+            409,
+            "The order must be approved before sending an approval email.",
+          );
+        }
+
+        if (order.paymentStatus !== "pending") {
+          throw new HttpError(
+            409,
+            "An approval email can only be sent while the order is awaiting payment.",
+          );
+        }
+
+        result = await sendOrderApprovalEmail({
+          orderNumber: order.orderNumber,
+        });
+      } else {
+        if (order.paymentStatus !== "paid") {
+          throw new HttpError(
+            409,
+            "A payment receipt can only be sent after payment has been confirmed.",
+          );
+        }
+
+        const [manualConfirmation] = await db
+          .select()
+          .from(manualPaymentConfirmations)
+          .where(
+            eq(manualPaymentConfirmations.orderId, order.id),
+          )
+          .limit(1);
+
+        if (manualConfirmation) {
+          result = await sendManualPaymentReceiptEmail({
+            orderNumber: order.orderNumber,
+          });
+        } else {
+          result = await sendOrderPaidEmail({
+            email: order.customerEmail,
+            name: order.customerName,
+            orderNumber: order.orderNumber,
+            amountPesewas: order.totalPesewas,
+            inventoryReviewRequired: order.inventoryReviewRequired,
+          });
+        }
+      }
 
       return res.json({
         success: true,
-        message: "Receipt submitted successfully.",
-        receipt: result,
+        message: "Email retry completed.",
+        emailType,
+        email: result,
       });
     } catch (error) {
       console.error(
-        `Admin receipt retry failed for order ${req.params.id}:`,
+        `Admin email retry failed for order ${req.params.id}:`,
         error.message,
       );
 
@@ -1032,8 +1363,15 @@ router.post(
         return next(error);
       }
 
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({
+          error: "Invalid email type.",
+          message: error.message,
+        });
+      }
+
       return res.status(502).json({
-        error: "Receipt could not be sent.",
+        error: "Email could not be sent.",
         message: error.message,
       });
     }
@@ -1078,7 +1416,7 @@ router.patch(
       ) {
         throw new HttpError(
           409,
-          "This order has been paid. Process any required refund with Paystack before changing its status.",
+          "This order has been paid. Any required refund must be handled and confirmed before changing its status.",
         );
       }
 
@@ -1126,6 +1464,19 @@ router.patch(
           .from(orders)
           .where(eq(orders.id, existing.id))
           .limit(1);
+
+        if (!updated) {
+          throw new HttpError(404, "Order not found.");
+        }
+
+        // Another process may have confirmed payment before
+        // the cancellation transaction claimed the order.
+        if (updated.status !== "cancelled") {
+          throw new HttpError(
+            409,
+            "This order could not be cancelled because its status has changed. Please refresh and review the order.",
+          );
+        }
 
         return res.json({ order: updated });
       }

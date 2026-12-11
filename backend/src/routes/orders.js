@@ -92,10 +92,10 @@ router.post("/quote", async (req, res, next) => {
 });
 
 /**
- * Create a WhatsApp/manual-payment order.
+ * Create a guest order for manual payment processing.
  *
  * The order is created and stock is reserved.
- * No Paystack payment is initiated here.
+ * No payment gateway is initiated.
  * The order remains pending until an administrator
  * reviews and approves it.
  */

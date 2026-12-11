@@ -1,4 +1,3 @@
-
 import "dotenv/config";
 import { z } from "zod";
 
@@ -58,4 +57,3 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
-

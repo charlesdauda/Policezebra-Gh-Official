@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import { adminRequest } from "../services/api";
 
 type Notification = {
@@ -23,6 +23,9 @@ const filterOptions: { label: string; value: ReadFilter }[] = [
 
 export default function AdminNotifications() {
   const navigate = useNavigate();
+  const { refreshUnreadCount } = useOutletContext<{
+    refreshUnreadCount: () => Promise<void>;
+  }>();
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -65,6 +68,7 @@ export default function AdminNotifications() {
           `/notifications/${notification.id}/read`,
           { method: "PATCH" }
         );
+        await refreshUnreadCount();
 
         setNotifications((current) =>
           current.map((item) =>
@@ -101,6 +105,7 @@ export default function AdminNotifications() {
       await adminRequest("/notifications/read-all", {
         method: "PATCH",
       });
+      await refreshUnreadCount();
 
       setNotifications((current) =>
         current.map((item) => ({

@@ -7,12 +7,13 @@ type PaymentStatus = "initialized" | "success" | "failed" | "abandoned";
 type Payment = {
   id: string;
   orderId: string;
-  paystackReference: string;
+  paystackReference: string | null;
   transactionId: string | null;
   amountPesewas: number;
   currency: string;
   channel: string | null;
   status: PaymentStatus;
+  source: "paystack" | "manual";
   createdAt: string;
 };
 
@@ -140,8 +141,9 @@ const AdminPayments = () => {
       ({ payment, orderNumber, customerName, customerEmail }) => {
         const matchesSearch =
           !query ||
-          payment.paystackReference.toLowerCase().includes(query) ||
+          (payment.paystackReference || "").toLowerCase().includes(query) ||
           (payment.transactionId || "").toLowerCase().includes(query) ||
+          payment.source.toLowerCase().includes(query) ||
           orderNumber.toLowerCase().includes(query) ||
           customerName.toLowerCase().includes(query) ||
           customerEmail.toLowerCase().includes(query);
@@ -231,6 +233,7 @@ const AdminPayments = () => {
       "Customer",
       "Email",
       "Phone",
+      "Payment Source",
       "Reference",
       "Transaction ID",
       "Channel",
@@ -246,9 +249,12 @@ const AdminPayments = () => {
         customerName,
         customerEmail,
         customerPhone,
-        payment.paystackReference,
-        payment.transactionId,
-        payment.channel,
+        payment.source === "manual" ? "Manual Confirmation" : "Paystack",
+        payment.paystackReference || "",
+        payment.transactionId || "",
+        payment.source === "manual"
+          ? "Manual Confirmation"
+          : payment.channel || "",
         payment.currency,
         (payment.amountPesewas / 100).toFixed(2),
         statusLabels[payment.status],
@@ -296,7 +302,7 @@ const AdminPayments = () => {
           </h1>
 
           <p className="mt-3 text-[15px] text-(--grey)">
-            Monitor Paystack transactions and payment activity.
+            Monitor Paystack transactions and manually confirmed payments.
           </p>
         </div>
 
@@ -501,7 +507,7 @@ const AdminPayments = () => {
             </p>
             <p className="mt-1 text-[14px] text-(--grey)">
               {records.length === 0
-                ? "Paystack transactions will appear here when customers make purchases."
+                ? "Payment transactions and manual confirmations will appear here when orders are paid."
                 : "Try another search, channel or payment status filter."}
             </p>
           </div>
@@ -558,13 +564,19 @@ const AdminPayments = () => {
                           </td>
 
                           <td className="px-5 py-4">
-                            <span className="inline-block max-w-48 truncate rounded-md border border-(--border) bg-white px-2.5 py-1 align-middle font-mono text-[11px] text-(--grey)">
-                              {payment.paystackReference}
-                            </span>
+                            {payment.paystackReference ? (
+                              <span className="inline-block max-w-48 truncate rounded-md border border-(--border) bg-white px-2.5 py-1 align-middle font-mono text-[11px] text-(--grey)">
+                                {payment.paystackReference}
+                              </span>
+                            ) : (
+                              <span className="text-[12px] text-(--grey)">—</span>
+                            )}
                           </td>
 
-                          <td className="px-5 py-4 capitalize text-(--grey)">
-                            {payment.channel || "—"}
+                          <td className="px-5 py-4 text-(--grey)">
+                            {payment.source === "manual"
+                              ? "Manual Confirmation"
+                              : payment.channel || "Paystack"}
                           </td>
 
                           <td className="whitespace-nowrap px-5 py-4 font-semibold text-(--navy)">
@@ -623,14 +635,29 @@ const AdminPayments = () => {
                           <tr className="bg-white">
                             <td colSpan={8} className="px-5 pb-6 pt-1">
                               <div className="grid grid-cols-1 gap-x-8 gap-y-5 rounded-md border border-(--border) bg-white p-5 sm:grid-cols-2 xl:grid-cols-3">
-                                <DetailItem label="Paystack reference">
-                                  <CopyValue
-                                    value={payment.paystackReference}
-                                    copied={copiedKey === refKey}
-                                    onCopy={() =>
-                                      void copyText(refKey, payment.paystackReference)
-                                    }
-                                  />
+                                <DetailItem
+                                  label={
+                                    payment.source === "manual"
+                                      ? "Payment confirmation"
+                                      : "Paystack reference"
+                                  }
+                                >
+                                  {payment.paystackReference ? (
+                                    <CopyValue
+                                      value={payment.paystackReference}
+                                      copied={copiedKey === refKey}
+                                      onCopy={() =>
+                                        void copyText(
+                                          refKey,
+                                          payment.paystackReference!
+                                        )
+                                      }
+                                    />
+                                  ) : (
+                                    <span className="text-[14px] font-semibold text-(--black)">
+                                      Manually confirmed by admin
+                                    </span>
+                                  )}
                                 </DetailItem>
 
                                 <DetailItem label="Transaction ID">
@@ -650,6 +677,14 @@ const AdminPayments = () => {
                                       Not available yet
                                     </span>
                                   )}
+                                </DetailItem>
+
+                                <DetailItem label="Payment source">
+                                  <span className="text-[14px] font-semibold text-(--black)">
+                                    {payment.source === "manual"
+                                      ? "Manual Confirmation"
+                                      : "Paystack"}
+                                  </span>
                                 </DetailItem>
 
                                 <DetailItem label="Order status">

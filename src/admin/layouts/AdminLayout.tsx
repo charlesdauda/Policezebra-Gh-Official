@@ -235,7 +235,7 @@ const AdminLayout = () => {
 
         {/* Page content */}
         <main className="min-h-[calc(100vh-76px)] p-5 sm:p-8">
-          <Outlet />
+          <Outlet context={{ refreshUnreadCount }} />
         </main>
       </div>
     </div>
