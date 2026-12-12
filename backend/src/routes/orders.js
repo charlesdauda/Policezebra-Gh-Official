@@ -3,6 +3,7 @@ import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
 
 import { db, schema } from "../db/index.js";
+import { env } from "../config/env.js";
 
 import { createPendingOrder } from "../services/orders.js";
 import { quoteOrder } from "../services/quotes.js";
@@ -123,7 +124,7 @@ router.post("/", async (req, res, next) => {
       );
     } catch (emailError) {
       console.error(
-        `New order alert failed for ${order.orderNumber}:`,
+        `New order alert failed for ${order.orderNumber} to ${env.STORE_ORDER_NOTIFICATION_EMAIL}:`,
         emailError.message,
       );
     }

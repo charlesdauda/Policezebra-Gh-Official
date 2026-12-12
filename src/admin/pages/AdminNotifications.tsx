@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import { adminRequest } from "../services/api";
 import { SkeletonTable } from "../components/AdminSkeleton";
 
@@ -23,7 +23,6 @@ const filterOptions: { label: string; value: ReadFilter }[] = [
 ];
 
 export default function AdminNotifications() {
-  const navigate = useNavigate();
   const { refreshUnreadCount } = useOutletContext<{
     refreshUnreadCount: () => Promise<void>;
   }>();
@@ -82,13 +81,6 @@ export default function AdminNotifications() {
         setUnreadCount((count) => Math.max(0, count - 1));
       }
 
-      const destination = notification.targetUrl;
-
-      if (destination?.startsWith("/admin/")) {
-        navigate(destination);
-      } else {
-        navigate("/admin");
-      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -302,6 +294,7 @@ export default function AdminNotifications() {
                 key={notification.id}
                 type="button"
                 onClick={() => void markAsRead(notification)}
+                aria-label={`${notification.isRead ? "View" : "Mark as read"} notification: ${notification.title}`}
                 className={`group flex w-full cursor-pointer items-start gap-4 border-l-2 bg-white px-5 py-5 text-left ${
                   notification.isRead ? "border-l-transparent" : "border-l-(--navy)"
                 }`}
@@ -335,9 +328,6 @@ export default function AdminNotifications() {
                   </span>
                 </span>
 
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-(--border) bg-white text-(--navy) transition-colors group-hover:border-(--navy)">
-                  <i className="ri-arrow-right-s-line text-[20px]" aria-hidden="true" />
-                </span>
               </button>
             ))}
           </div>

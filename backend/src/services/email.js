@@ -145,6 +145,16 @@ export async function sendNewOrderNotificationEmail({ order, items }) {
     env.FRONTEND_URL,
   ).toString();
   const recipientEmail = env.STORE_ORDER_NOTIFICATION_EMAIL;
+  const senderAddress = env.EMAIL_FROM.match(/<([^>]+)>/)?.[1] || env.EMAIL_FROM;
+
+  if (
+    senderAddress.toLowerCase() === "onboarding@resend.dev" &&
+    recipientEmail.toLowerCase() !== env.RESEND_TEST_EMAIL?.toLowerCase()
+  ) {
+    throw new Error(
+      "Resend's onboarding sender only delivers to RESEND_TEST_EMAIL. Use a sender address on a domain verified in Resend for store order alerts.",
+    );
+  }
 
   const result = await resend.emails.send({
     from: env.EMAIL_FROM,
