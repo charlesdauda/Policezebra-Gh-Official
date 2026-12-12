@@ -130,14 +130,23 @@ router.post("/", async (req, res, next) => {
     }
 
     // Notify the admin about the new order.
-    await notifyAdminIfEnabled(db, "newOrders", {
-      type: "new_order",
-      title: "New order received",
-      message: `Order ${order.orderNumber} was placed by ${order.customerName}. Awaiting review and approval.`,
-      targetUrl: `/admin/orders/${order.id}`,
-      entityId: order.id,
-      dedupeKey: `new_order:${order.id}`,
-    });
+    // Notification failure must not make an already-created order
+    // appear unsuccessful to the customer.
+    try {
+      await notifyAdminIfEnabled(db, "newOrders", {
+        type: "new_order",
+        title: "New order received",
+        message: `Order ${order.orderNumber} was placed by ${order.customerName}. Awaiting review and approval.`,
+        targetUrl: `/admin/orders/${order.id}`,
+        entityId: order.id,
+        dedupeKey: `new_order:${order.id}`,
+      });
+    } catch (notificationError) {
+      console.error(
+        `Dashboard notification failed for order ${order.orderNumber}:`,
+        notificationError.message,
+      );
+    }
 
     return res.status(201).json({
       orderNumber: order.orderNumber,

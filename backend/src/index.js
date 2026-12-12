@@ -99,6 +99,16 @@ const lookupLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const orderStatusLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    error: "Too many order status requests. Please try again later.",
+  },
+});
+
 const adminLoginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 8,
@@ -178,11 +188,17 @@ app.use("/api/orders/lookup", lookupLimiter);
 app.use(
   "/api/orders",
   (req, res, next) => {
-    // Only limit actual order creation attempts.
-    // Payment status checks and price quotes must not
-    // consume the checkout attempt limit.
+    // Limit actual order creation attempts.
     if (req.method === "POST" && req.path === "/") {
       return orderLimiter(req, res, next);
+    }
+
+    // Limit public order status checks separately.
+    if (
+      req.method === "GET" &&
+      /^\/[^/]+\/status\/?$/.test(req.path)
+    ) {
+      return orderStatusLimiter(req, res, next);
     }
 
     next();
