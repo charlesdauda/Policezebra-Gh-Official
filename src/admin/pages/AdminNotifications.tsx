@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import { adminRequest } from "../services/api";
 import { SkeletonTable } from "../components/AdminSkeleton";
 
@@ -26,6 +26,7 @@ export default function AdminNotifications() {
   const { refreshUnreadCount } = useOutletContext<{
     refreshUnreadCount: () => Promise<void>;
   }>();
+  const navigate = useNavigate();
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -87,6 +88,21 @@ export default function AdminNotifications() {
           ? err.message
           : "Unable to open notification."
       );
+    }
+  };
+
+  const handleNotificationClick = async (
+    notification: Notification
+  ) => {
+    await markAsRead(notification);
+
+    if (notification.targetUrl?.startsWith("/admin/")) {
+      navigate(notification.targetUrl);
+      return;
+    }
+
+    if (notification.type === "new_order" && notification.entityId) {
+      navigate(`/admin/orders/${encodeURIComponent(notification.entityId)}`);
     }
   };
 
@@ -293,7 +309,7 @@ export default function AdminNotifications() {
               <button
                 key={notification.id}
                 type="button"
-                onClick={() => void markAsRead(notification)}
+                onClick={() => void handleNotificationClick(notification)}
                 aria-label={`${notification.isRead ? "View" : "Mark as read"} notification: ${notification.title}`}
                 className={`group flex w-full cursor-pointer items-start gap-4 border-l-2 bg-white px-5 py-5 text-left ${
                   notification.isRead ? "border-l-transparent" : "border-l-(--navy)"
