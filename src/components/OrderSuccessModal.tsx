@@ -64,7 +64,7 @@ const OrderSuccessModal = ({
           Thank you, {firstName}!
         </h2>
 
-        <p className="mt-2 text-[13px] leading-[18px] text-(--grey) sm:mt-3 sm:text-[14px] sm:leading-5">
+        <p className="mt-2 text-[13px] leading-4.5 text-(--grey) sm:mt-3 sm:text-[14px] sm:leading-5">
           We’ll email{" "}
           <strong className="break-all font-semibold text-(--black)">
             {email}
