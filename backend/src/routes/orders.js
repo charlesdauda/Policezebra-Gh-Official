@@ -8,6 +8,7 @@ import { createPendingOrder } from "../services/orders.js";
 import { quoteOrder } from "../services/quotes.js";
 import { HttpError } from "../utils/httpError.js";
 import { notifyAdminIfEnabled } from "../services/notifications.js";
+import { sendNewOrderNotificationEmail } from "../services/email.js";
 
 const router = Router();
 
@@ -111,6 +112,21 @@ router.post("/", async (req, res, next) => {
     const createdOrder = await createPendingOrder(input);
 
     const { order } = createdOrder;
+
+    try {
+      const emailResult = await sendNewOrderNotificationEmail({
+        order,
+        items: createdOrder.itemSnapshots,
+      });
+      console.info(
+        `New order alert sent for ${order.orderNumber} to ${emailResult.recipientEmail}.`,
+      );
+    } catch (emailError) {
+      console.error(
+        `New order alert failed for ${order.orderNumber}:`,
+        emailError.message,
+      );
+    }
 
     // Notify the admin about the new order.
     await notifyAdminIfEnabled(db, "newOrders", {

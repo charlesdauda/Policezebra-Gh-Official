@@ -927,6 +927,29 @@ router.get("/orders/:id", requireAdmin, async (req, res, next) => {
 // APPROVE CUSTOMER ORDER
 // ==========================================
 
+router.patch(
+  "/orders/:id/notification/read",
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      await db
+        .update(notifications)
+        .set({ isRead: true })
+        .where(
+          and(
+            eq(notifications.entityId, req.params.id),
+            eq(notifications.type, "new_order"),
+            eq(notifications.isRead, false),
+          ),
+        );
+
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 router.post(
   "/orders/:id/approve",
   requireAdmin,
@@ -974,6 +997,17 @@ router.post(
           })
           .where(eq(orders.id, existing.id))
           .returning();
+
+        await tx
+          .update(notifications)
+          .set({ isRead: true })
+          .where(
+            and(
+              eq(notifications.entityId, existing.id),
+              eq(notifications.type, "new_order"),
+              eq(notifications.isRead, false),
+            ),
+          );
 
         return updated;
       });

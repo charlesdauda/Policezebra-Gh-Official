@@ -113,6 +113,126 @@ function money(amountPesewas) {
   return `GH₵${(Number(amountPesewas || 0) / 100).toFixed(2)}`;
 }
 
+export async function sendNewOrderNotificationEmail({ order, items }) {
+  if (!env.RESEND_API_KEY || !env.EMAIL_FROM || !resend) {
+    throw new Error(
+      "New order email configuration is incomplete. Check RESEND_API_KEY and EMAIL_FROM.",
+    );
+  }
+
+  if (!env.STORE_ORDER_NOTIFICATION_EMAIL) {
+    throw new Error(
+      "STORE_ORDER_NOTIFICATION_EMAIL is required to send new order alerts.",
+    );
+  }
+
+  const itemRows = items.map((item) => `
+    <tr>
+      <td style="padding:12px 0;border-bottom:1px solid ${BRAND.border};font-size:14px;color:${BRAND.black};">
+        <strong>${escapeHtml(item.productName)}</strong><br>
+        <span style="font-size:12px;color:${BRAND.grey};">
+          ${escapeHtml(item.color)} / ${escapeHtml(item.size)} / Qty ${Number(item.quantity)}
+        </span>
+      </td>
+      <td align="right" style="padding:12px 0;border-bottom:1px solid ${BRAND.border};font-size:14px;font-weight:600;color:${BRAND.black};white-space:nowrap;">
+        ${money(item.totalPricePesewas)}
+      </td>
+    </tr>
+  `).join("");
+
+  const orderUrl = new URL(
+    `/admin/orders/${encodeURIComponent(order.id)}`,
+    env.FRONTEND_URL,
+  ).toString();
+  const recipientEmail = env.STORE_ORDER_NOTIFICATION_EMAIL;
+
+  const result = await resend.emails.send({
+    from: env.EMAIL_FROM,
+    to: recipientEmail,
+    replyTo: order.customerEmail,
+    subject: `New Police Zebra order ${order.orderNumber}`,
+    text: [
+      `New order received: ${order.orderNumber}`,
+      `Customer: ${order.customerName}`,
+      `Email: ${order.customerEmail}`,
+      `Phone: ${order.customerPhone}`,
+      `Delivery address: ${order.deliveryAddress}, ${order.city}, ${order.region}`,
+      "",
+      ...items.map(
+        (item) =>
+          `${item.productName} (${item.color}, ${item.size}) x${item.quantity}: ${money(item.totalPricePesewas)}`,
+      ),
+      "",
+      `Total: ${money(order.totalPesewas)}`,
+      `View order: ${orderUrl}`,
+    ].join("\n"),
+    html: `
+      <!DOCTYPE html>
+      <html lang="en">
+        <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+        <body style="margin:0;padding:24px;background:${BRAND.page};font-family:${FONT};color:${BRAND.black};">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:0 auto;background:#ffffff;border-radius:8px;overflow:hidden;">
+            ${brandHeader({
+              date: escapeHtml(formatDate(order.createdAt)),
+              badge: "New order",
+              title: "An order has been placed",
+              intro: `Order ${escapeHtml(order.orderNumber)} is awaiting review.`,
+            })}
+            <tr>
+              <td style="padding:24px 30px;">
+                <h2 style="${UI.title}">Customer details</h2>
+                <p style="font-size:14px;line-height:1.8;color:${BRAND.grey};">
+                  <strong>${escapeHtml(order.customerName)}</strong><br>
+                  ${escapeHtml(order.customerEmail)}<br>
+                  ${escapeHtml(order.customerPhone)}<br>
+                  ${escapeHtml(order.deliveryAddress)}<br>
+                  ${escapeHtml(order.city)}, ${escapeHtml(order.region)}
+                </p>
+                <h2 style="${UI.title};margin-top:24px;">Order items</h2>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                  ${itemRows}
+                  <tr>
+                    <td style="padding:12px 0;font-size:13px;color:${BRAND.grey};">Subtotal</td>
+                    <td align="right" style="padding:12px 0;font-size:13px;">${money(order.subtotalPesewas)}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:8px 0;font-size:13px;color:${BRAND.grey};">Delivery fee</td>
+                    <td align="right" style="padding:8px 0;font-size:13px;">${money(order.deliveryFeePesewas)}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:14px 0;border-top:1px solid ${BRAND.border};font-size:15px;font-weight:700;color:${BRAND.navy};">Total</td>
+                    <td align="right" style="padding:14px 0;border-top:1px solid ${BRAND.border};font-size:15px;font-weight:700;color:${BRAND.navy};">${money(order.totalPesewas)}</td>
+                  </tr>
+                </table>
+                <p style="margin:24px 0 0;">
+                  <a href="${escapeHtml(orderUrl)}" style="display:inline-block;padding:12px 18px;border-radius:4px;background:${BRAND.navy};color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;">Review order</a>
+                </p>
+              </td>
+            </tr>
+            ${brandFooter("", "A new Police Zebra order is ready for review.")}
+          </table>
+        </body>
+      </html>
+    `,
+  });
+
+  if (result.error) {
+    throw new Error(
+      result.error.message || "Resend could not send the new order alert.",
+    );
+  }
+
+  if (!result.data?.id) {
+    throw new Error("Resend did not return an ID for the new order alert.");
+  }
+
+  return {
+    sent: true,
+    id: result.data.id,
+    recipientEmail,
+  };
+}
+
 function formatDate(value) {
   if (!value) return "Pending";
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { adminRequest } from "../services/api";
 import { SkeletonForm, SkeletonTable } from "../components/AdminSkeleton";
 
@@ -134,6 +134,9 @@ const statusLabels: Record<OrderStatus, string> = {
 const AdminOrderDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { refreshUnreadCount } = useOutletContext<{
+    refreshUnreadCount: () => Promise<void>;
+  }>();
 
   const [order, setOrder] = useState<Order | null>(null);
   const [items, setItems] = useState<OrderItem[]>([]);
@@ -194,6 +197,32 @@ const AdminOrderDetails = () => {
     void loadOrder();
   }, [loadOrder]);
 
+  useEffect(() => {
+    if (!id) return;
+
+    let active = true;
+
+    const markOrderNotificationRead = async () => {
+      try {
+        await adminRequest(`/orders/${id}/notification/read`, {
+          method: "PATCH",
+        });
+
+        if (active) {
+          await refreshUnreadCount();
+        }
+      } catch (err) {
+        console.error("Could not mark order notification as read:", err);
+      }
+    };
+
+    void markOrderNotificationRead();
+
+    return () => {
+      active = false;
+    };
+  }, [id, refreshUnreadCount]);
+
   // Approve WhatsApp order
   const approveOrder = async () => {
     if (!order) return;
@@ -213,6 +242,7 @@ const AdminOrderDetails = () => {
       setOrder(data.order);
       setSuccess(data.message);
 
+      await refreshUnreadCount();
       await loadOrder();
     } catch (err) {
       setError(

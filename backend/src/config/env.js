@@ -22,6 +22,10 @@ const envSchema = z.object({
 
   RESEND_API_KEY: z.string().optional().default(""),
   EMAIL_FROM: z.string().optional().default(""),
+  STORE_ORDER_NOTIFICATION_EMAIL: z
+    .string()
+    .email()
+    .default("policezebrastore@gmail.com"),
   RESEND_TEST_EMAIL: z.string().email().optional().or(z.literal("")),
 
   ADMIN_JWT_SECRET: z.string().min(32),
