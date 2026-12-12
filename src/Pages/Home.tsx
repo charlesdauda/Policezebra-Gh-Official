@@ -5,6 +5,7 @@ import About from "../components/About";
 import PopularProducts from "../components/PopularProducts";
 import CTABanner from "../components/CTABanner";
 import FeaturedAccessories from "../components/FeaturedAccessories";
+import GallerySection from "../components/GallerySection";
 
 export default function Home() {
   return (
@@ -15,6 +16,7 @@ export default function Home() {
       <Collections />
       <PopularProducts />
       <CTABanner />
+      <GallerySection />
       <FeaturedAccessories />
     </>
   );

@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import galleryOne from "../assets/images/apron.png";
-import galleryTwo from "../assets/images/apron.png";
-import galleryThree from "../assets/images/apron.png";
+import galleryOne from "../assets/images/gallery1.png";
+import galleryTwo from "../assets/images/gallery2.png";
+import galleryThree from "../assets/images/gallery3.png";
+import galleryFour from "../assets/images/gallery4.png";
+import galleryFive from "../assets/images/gallery5.png";
+import gallerySix from "../assets/images/gallery6.png";
+import gallerySeven from "../assets/images/gallery7.png";
+import galleryEight from "../assets/images/gallery8.png";
+import galleryNine from "../assets/images/gallery9.png";
 
 type GalleryImage = {
   src: string;
@@ -10,15 +15,19 @@ type GalleryImage = {
 };
 
 const galleryImages: GalleryImage[] = [
-  { src: galleryOne, alt: "Police Zebra navy hoodie" },
-  { src: galleryTwo, alt: "Navy graphic t-shirt" },
-  { src: galleryThree, alt: "Police Zebra striped socks" },
+  { src: galleryOne, alt: "Model wearing a colourful Police Zebra cardigan and socks" },
+  { src: galleryTwo, alt: "Model wearing a red Police Zebra graphic t-shirt" },
+  { src: galleryThree, alt: "Model wearing a burgundy Police Zebra tank top" },
+  { src: galleryFour, alt: "Model wearing purple Police Zebra socks" },
+  { src: galleryFive, alt: "Model wearing a green Police Zebra t-shirt" },
+  { src: gallerySix, alt: "Model seated with a Police Zebra tote bag" },
+  { src: gallerySeven, alt: "Model wearing a black Police Zebra t-shirt" },
+  { src: galleryEight, alt: "Model wearing a navy Police Zebra t-shirt" },
+  { src: galleryNine, alt: "Model wearing a green Police Zebra t-shirt and cap" },
 ];
 
 type GallerySectionProps = {
   title?: string;
-  linkLabel?: string;
-  linkTo?: string;
   images?: GalleryImage[];
 };
 
@@ -39,14 +48,12 @@ const Lightbox = ({
   const touchStartX = useRef<number | null>(null);
   const total = images.length;
 
-  const prev = useCallback(
-    () => setIndex((current) => (current - 1 + total) % total),
-    [total]
-  );
-  const next = useCallback(
-    () => setIndex((current) => (current + 1) % total),
-    [total]
-  );
+  const prev = useCallback(() => {
+    if (total > 0) setIndex((current) => (current - 1 + total) % total);
+  }, [total]);
+  const next = useCallback(() => {
+    if (total > 0) setIndex((current) => (current + 1) % total);
+  }, [total]);
 
   // Lock the page behind the lightbox (works on iOS Safari too)
   useEffect(() => {
@@ -86,6 +93,7 @@ const Lightbox = ({
   }, [onClose, prev, next]);
 
   const image = images[index];
+  if (!image) return null;
 
   return (
     <div
@@ -223,12 +231,24 @@ const AutoScrollStrip = ({
     const track = trackRef.current;
     if (!track) return;
 
+    if (images.length < 2) return;
+
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
     if (reduceMotion) return;
 
     const SPEED = 35; // pixels per second
+    const getLoopWidth = () => {
+      const firstRepeatedImage = track.children.item(images.length);
+      if (!(firstRepeatedImage instanceof HTMLElement)) return 0;
+
+      return (
+        firstRepeatedImage.getBoundingClientRect().left -
+        track.getBoundingClientRect().left +
+        track.scrollLeft
+      );
+    };
     let position = track.scrollLeft;
     let last = performance.now();
     let frame = 0;
@@ -238,10 +258,11 @@ const AutoScrollStrip = ({
       last = now;
 
       if (!pausedRef.current) {
-        const loopWidth = track.scrollWidth / 2;
-        position += SPEED * delta;
-        if (position >= loopWidth) position -= loopWidth;
-        track.scrollLeft = position;
+        const loopWidth = getLoopWidth();
+        if (loopWidth > 0) {
+          position = (position + SPEED * delta) % loopWidth;
+          track.scrollLeft = position;
+        }
       } else {
         position = track.scrollLeft;
       }
@@ -255,7 +276,7 @@ const AutoScrollStrip = ({
       cancelAnimationFrame(frame);
       window.clearTimeout(resumeTimer.current);
     };
-  }, []);
+  }, [images.length]);
 
   // Pause while the visitor is touching or swiping, resume shortly after
   const pause = () => {
@@ -275,12 +296,20 @@ const AutoScrollStrip = ({
     const track = trackRef.current;
     if (!track) return;
 
-    const loopWidth = track.scrollWidth / 2;
-    if (track.scrollLeft >= loopWidth) track.scrollLeft -= loopWidth;
+    const firstRepeatedImage = track.children.item(images.length);
+    if (!(firstRepeatedImage instanceof HTMLElement)) return;
+
+    const loopWidth =
+      firstRepeatedImage.getBoundingClientRect().left -
+      track.getBoundingClientRect().left +
+      track.scrollLeft;
+    if (loopWidth <= 0) return;
+
+    if (track.scrollLeft >= loopWidth) track.scrollLeft %= loopWidth;
     else if (track.scrollLeft <= 0) track.scrollLeft += loopWidth;
   };
 
-  const looped = [...images, ...images];
+  const looped = images.length > 1 ? [...images, ...images] : images;
 
   return (
     <div
@@ -303,7 +332,7 @@ const AutoScrollStrip = ({
         >
           <img
             src={image.src}
-            alt={image.alt}
+            alt=""
             loading="lazy"
             draggable={false}
             className="size-full select-none object-cover"
@@ -319,13 +348,13 @@ const AutoScrollStrip = ({
 /* ------------------------------------------------------------------ */
 
 const GallerySection = ({
-  title = "Popular right now",
-  linkLabel = "Shop latest",
-  linkTo = "/shop",
+  title = "Gallery",
   images = galleryImages,
 }: GallerySectionProps) => {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const close = useCallback(() => setOpenIndex(null), []);
+
+  if (images.length === 0) return null;
 
   return (
     <section className="bg-white py-14 sm:py-20" aria-label={title}>
@@ -334,13 +363,6 @@ const GallerySection = ({
         <h2 className="text-[28px] font-semibold uppercase leading-none tracking-[0.01em] text-(--black) sm:text-[36px]">
           {title}
         </h2>
-
-        <Link
-          to={linkTo}
-          className="mt-4 inline-block border-b-2 border-(--navy) pb-1 text-[13px] font-semibold uppercase tracking-[0.12em] text-(--black) transition-colors hover:text-(--navy)"
-        >
-          {linkLabel}
-        </Link>
       </div>
 
       <div className="mt-10 sm:mt-12">
@@ -361,7 +383,7 @@ const GallerySection = ({
             >
               <img
                 src={image.src}
-                alt={image.alt}
+                alt=""
                 loading="lazy"
                 draggable={false}
                 className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
