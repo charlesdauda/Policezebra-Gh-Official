@@ -36,22 +36,18 @@ const FONT = "Barlow,Arial,Helvetica,sans-serif";
 const UI = {
   label: `font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.steel};`,
   title: `margin:0 0 14px;font-size:18px;font-weight:700;letter-spacing:0.01em;text-transform:uppercase;color:${BRAND.navy};`,
-  box: `border:1px solid ${BRAND.border};border-radius:8px;background:${BRAND.tint};`,
-  badgeGreen: "display:inline-block;border:1px solid #86D0A4;background:#DCFCE7;color:#14532D;border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;",
-  badgeSolidGreen: "display:inline-block;background:#22C55E;color:#052E16;border-radius:999px;padding:6px 14px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;",
-  badgeSolidAmber: "display:inline-block;background:#FBBF24;color:#3B2300;border-radius:999px;padding:6px 14px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;",
+  box: "",
 };
 
 // Blue header with the headline inside it
 const brandHeader = ({
   date = "",
   badge = "",
-  badgeStyle = UI.badgeSolidGreen,
   title = "",
   intro = "",
 } = {}) => `
           <tr>
-            <td style="background:${BRAND.navy};padding:30px 30px 0;">
+            <td bgcolor="#0B294D" style="background:#0B294D;padding:30px 30px 0;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                 <tr>
                   <td valign="top" style="font-size:15px;font-weight:700;letter-spacing:0.18em;color:#ffffff;">
@@ -68,8 +64,8 @@ const brandHeader = ({
             </td>
           </tr>
           <tr>
-            <td style="background:${BRAND.navy};padding:34px 30px 40px;">
-              <span style="${badgeStyle}">${badge}</span>
+            <td bgcolor="#0B294D" style="background:#0B294D;padding:34px 30px 40px;">
+              <span style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${BRAND.sky};">${badge}</span>
 
               <h1 style="margin:18px 0 12px;font-size:32px;line-height:1.15;
                 text-transform:uppercase;letter-spacing:0.01em;
@@ -81,9 +77,6 @@ const brandHeader = ({
                 ${intro}
               </p>
             </td>
-          </tr>
-          <tr>
-            <td style="height:5px;background:${BRAND.blue};font-size:0;line-height:0;">&nbsp;</td>
           </tr>`;
 
 // Blue footer
@@ -92,7 +85,7 @@ const brandFooter = (
   message = "Thank you for choosing Police Zebra. We appreciate your order."
 ) => `
           <tr>
-            <td style="background:${BRAND.navy};padding:30px;text-align:center;">
+            <td bgcolor="#0B294D" style="background:#0B294D;padding:30px;text-align:center;">
               <div style="font-size:15px;font-weight:700;letter-spacing:0.18em;color:#ffffff;">
                 POLICE ZEBRA
               </div>
@@ -203,7 +196,6 @@ function buildReceiptHtml({
           ${brandHeader({
             date: escapeHtml(formatDate(order.createdAt)),
             badge: "Payment confirmed",
-            badgeStyle: UI.badgeSolidGreen,
             title: `Thank you, ${customerName}.`,
             intro: `${manualPayment
               ? "Your payment has been confirmed by the Police Zebra team."
@@ -217,9 +209,9 @@ function buildReceiptHtml({
             <td style="padding:30px 30px 25px;">
 
               <table role="presentation" width="100%" cellspacing="0"
-                cellpadding="0" style="${UI.box}">
+                cellpadding="0">
                 <tr>
-                  <td style="padding:18px;">
+                  <td style="padding:0;">
                     <div style="${UI.label}">
                       Order number
                     </div>
@@ -303,14 +295,14 @@ function buildReceiptHtml({
               </h2>
 
               <table role="presentation" width="100%" cellspacing="0"
-                cellpadding="0" style="${UI.box}">
+                cellpadding="0" style="border-top:1px solid ${BRAND.border};">
 
                 <tr>
-                  <td style="padding:14px 18px;border-bottom:1px solid ${BRAND.border};
+                  <td style="padding:14px 0;border-bottom:1px solid ${BRAND.border};
                     ${UI.label}">
                     Payment method
                   </td>
-                  <td align="right" style="padding:14px 18px;
+                  <td align="right" style="padding:14px 0;
                     border-bottom:1px solid ${BRAND.border};font-size:13px;
                     font-weight:600;color:${BRAND.black};">
                     ${escapeHtml(
@@ -322,21 +314,21 @@ function buildReceiptHtml({
                 </tr>
 
                 <tr>
-                  <td style="padding:14px 18px;${!manualPayment ? `border-bottom:1px solid ${BRAND.border};` : ""}
+                  <td style="padding:14px 0;border-bottom:1px solid ${BRAND.border};
                     ${UI.label}">
                     Payment status
                   </td>
-                  <td align="right" style="padding:14px 18px;${!manualPayment ? `border-bottom:1px solid ${BRAND.border};` : ""}">
-                    <span style="${UI.badgeGreen}">Paid</span>
+                  <td align="right" style="padding:14px 0;border-bottom:1px solid ${BRAND.border};">
+                    <span style="font-size:14px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#00A000;">Paid</span>
                   </td>
                 </tr>
 
                 ${!manualPayment ? `
                   <tr>
-                    <td style="padding:14px 18px;${UI.label}">
+                    <td style="padding:14px 0;border-bottom:1px solid ${BRAND.border};${UI.label}">
                       Paystack reference
                     </td>
-                    <td align="right" style="padding:14px 18px;font-size:12px;
+                    <td align="right" style="padding:14px 0;border-bottom:1px solid ${BRAND.border};font-size:12px;
                       font-weight:600;color:${BRAND.black};
                       font-family:Consolas,Menlo,monospace;word-break:break-all;">
                       ${paymentReference}
@@ -358,9 +350,9 @@ function buildReceiptHtml({
               </h2>
 
               <table role="presentation" width="100%" cellspacing="0"
-                cellpadding="0" style="${UI.box}">
+                cellpadding="0" style="border-top:1px solid ${BRAND.border};">
                 <tr>
-                  <td style="padding:18px;">
+                  <td style="padding:16px 0 0;">
 
                     <div style="font-size:14px;line-height:1.8;color:${BRAND.grey};">
                       <strong style="color:${BRAND.black};">
@@ -817,7 +809,6 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
         ${brandHeader({
           date: escapeHtml(formatDate(order.createdAt)),
           badge: "Order approved",
-          badgeStyle: UI.badgeSolidAmber,
           title: `Good news, ${escapeHtml(order.customerName)}!`,
           intro: `Your Police Zebra order has been reviewed and approved.
               Our team will contact you shortly to arrange payment and delivery.
@@ -827,9 +818,9 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
         <tr>
           <td style="padding:30px 30px 25px;">
             <table role="presentation" width="100%" cellspacing="0"
-              cellpadding="0" style="${UI.box}">
+              cellpadding="0">
               <tr>
-                <td style="padding:18px;">
+                <td style="padding:0;">
                   <div style="${UI.label}">
                     Order number
                   </div>
@@ -877,9 +868,9 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
         <tr>
           <td style="padding:5px 30px 30px;">
             <table role="presentation" width="100%" cellspacing="0"
-              cellpadding="0" style="${UI.box}">
+              cellpadding="0" style="border-top:1px solid ${BRAND.border};">
               <tr>
-                <td style="padding:18px;">
+                <td style="padding:20px 0 0;">
                   <h2 style="${UI.title}">
                     What happens next?
                   </h2>
