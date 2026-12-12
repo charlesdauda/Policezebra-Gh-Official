@@ -532,7 +532,7 @@ function buildReceiptHtml({
           ${brandFooter(`
               ${manualPayment ? `
                 <p style="margin:16px 0 0;font-size:13px;color:${BRAND.soft};">
-                  Police Zebra contact: <strong style="color:#ffffff;">+233546272444</strong>
+                  Police Zebra contact: <strong style="color:#ffffff;">+233 55 985 7144</strong>
                 </p>
               ` : ""}
 
@@ -583,7 +583,7 @@ function buildReceiptText({ order, items, payment, manualPayment = false }) {
     }`,
     "Payment status: PAID",
     ...(manualPayment ? [] : [`Paystack reference: ${order.reference}`]),
-    ...(manualPayment ? ["Police Zebra contact: +233546272444"] : []),
+    ...(manualPayment ? ["Police Zebra contact: +233 55 985 7144"] : []),
     "",
     "DELIVERY DETAILS",
     order.customerName,

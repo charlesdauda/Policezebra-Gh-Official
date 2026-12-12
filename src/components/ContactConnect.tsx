@@ -3,15 +3,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const CHANNELS = [
   {
     label: "Phone",
-    handle: "+233 24 056 5679",
+    handle: "+233 55 985 7144",
     icon: "ri-phone-line",
-    href: "tel:+233240565679",
+    href: "tel:+233559857144",
   },
   {
     label: "WhatsApp",
     handle: "Chat with us",
     icon: "ri-whatsapp-line",
-    href: "https://wa.me/233240565679",
+    href: "https://wa.me/233559857144",
   },
   {
     label: "Instagram",
