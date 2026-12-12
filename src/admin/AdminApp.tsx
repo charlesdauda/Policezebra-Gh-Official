@@ -1,8 +1,9 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { AdminAuthProvider } from "./context/AdminAuthContext";
 import ProtectedAdmin from "./components/ProtectedAdmin";
+import { AdminShellSkeleton } from "./components/AdminSkeleton";
 import AdminLayout from "./layouts/AdminLayout";
 
 const AdminLogin = lazy(() => import("./pages/AdminLogin"));
@@ -20,13 +21,13 @@ const AdminSettings = lazy(() => import("./pages/AdminSettings"));
 const AdminNotifications = lazy(() => import("./pages/AdminNotifications"));
 
 const AdminApp = () => {
+  const { pathname } = useLocation();
+
   return (
     <AdminAuthProvider>
       <Suspense
         fallback={
-          <div className="flex min-h-screen items-center justify-center text-sm text-gray-500">
-            Loading admin page...
-          </div>
+          pathname.endsWith("/login") ? null : <AdminShellSkeleton />
         }
       >
         <Routes>

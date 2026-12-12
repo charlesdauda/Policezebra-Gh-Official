@@ -18,19 +18,7 @@ const AdminLogin = () => {
   }, []);
 
   if (loading) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-(--ivory)">
-        <div className="text-center">
-          <i
-            className="ri-loader-4-line block animate-spin text-[32px] text-(--navy)"
-            aria-hidden="true"
-          />
-          <p className="mt-3 text-[15px] text-(--grey)">
-            Checking administrator session...
-          </p>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   if (isAuthenticated) {
@@ -62,17 +50,8 @@ const AdminLogin = () => {
   return (
     <main className="grid min-h-dvh bg-(--white) lg:grid-cols-[1fr_1.1fr]">
       {/* Brand panel (desktop only), fixed to the screen height */}
-      <section className="relative hidden flex-col justify-between overflow-hidden bg-(--navy) p-12 text-(--white) lg:sticky lg:top-0 lg:flex lg:h-dvh xl:p-16">
-        <span
-          className="pointer-events-none absolute -right-24 -top-24 size-120 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.12),transparent_70%)]"
-          aria-hidden="true"
-        />
-        <span
-          className="pointer-events-none absolute -bottom-40 left-1/4 size-120 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.06),transparent_70%)]"
-          aria-hidden="true"
-        />
-
-        <div className="relative">
+      <section className="relative hidden flex-col justify-center overflow-hidden bg-(--navy) p-12 text-(--white) lg:sticky lg:top-0 lg:flex lg:h-dvh xl:p-16">
+        <div className="absolute left-12 top-12 xl:left-16 xl:top-16">
           <p className="text-[14px] font-bold uppercase tracking-[0.25em]">
             Police Zebra
           </p>
@@ -81,8 +60,8 @@ const AdminLogin = () => {
           </p>
         </div>
 
-        <div className="relative pb-10 xl:pb-16">
-          <h1 className="flex flex-col font-display text-[clamp(40px,4.2vw,64px)] leading-[0.95] tracking-[-0.045em] lowercase">
+        <div className="relative text-left">
+          <h1 className="flex flex-col items-start font-display text-[clamp(36px,3.8vw,56px)] leading-[0.95] tracking-[-0.045em] lowercase">
             <span className="font-extrabold text-transparent [-webkit-text-stroke:2px_var(--white)]">
               manage your
             </span>
@@ -95,10 +74,6 @@ const AdminLogin = () => {
           </p>
         </div>
 
-        <div className="relative flex items-center justify-between border-t border-white/15 pt-6 text-[12px] font-semibold uppercase tracking-widest text-white/60">
-          <span>Police Zebra</span>
-          <span>Store management portal</span>
-        </div>
       </section>
 
       {/* Login panel */}
@@ -216,10 +191,7 @@ const AdminLogin = () => {
             >
               {submitting ? (
                 <>
-                  <i
-                    className="ri-loader-4-line animate-spin text-xl"
-                    aria-hidden="true"
-                  />
+                  <i className="ri-login-circle-line text-xl" aria-hidden="true" />
                   Signing in...
                 </>
               ) : (

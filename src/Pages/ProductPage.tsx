@@ -10,16 +10,7 @@ const ProductPage = () => {
   const { products, loading, error } = useProductCatalog();
 
   if (loading) {
-    return (
-      <section className="flex min-h-[60svh] items-center justify-center px-5 py-16">
-        <div className="text-center">
-          <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#0b294d] border-t-transparent" />
-          <p className="mt-4 text-sm text-gray-500">
-            Loading product...
-          </p>
-        </div>
-      </section>
-    );
+    return null;
   }
 
   if (error) {

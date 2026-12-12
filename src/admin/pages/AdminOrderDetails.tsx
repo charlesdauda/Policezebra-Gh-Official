@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { adminRequest } from "../services/api";
+import { SkeletonForm, SkeletonTable } from "../components/AdminSkeleton";
 
 type OrderStatus =
   | "pending"
@@ -368,9 +369,9 @@ const AdminOrderDetails = () => {
 
   if (loading) {
     return (
-      <div className="-m-5 flex min-h-[calc(100vh-76px)] items-center justify-center bg-white p-5 text-sm text-gray-500 sm:-m-8 sm:p-8">
-        <i className="ri-loader-4-line mr-2 animate-spin text-lg" />
-        Loading order details...
+      <div className="-m-5 min-h-[calc(100vh-76px)] space-y-6 bg-white p-5 sm:-m-8 sm:p-8" role="status" aria-label="Loading order details">
+        <SkeletonForm />
+        <SkeletonTable rows={4} columns={4} />
       </div>
     );
   }

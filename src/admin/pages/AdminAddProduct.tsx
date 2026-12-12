@@ -699,7 +699,7 @@ export default function AdminAddProduct() {
           >
             {saving ? (
               <>
-                <i className="ri-loader-4-line animate-spin" />
+                <i className="ri-save-line" />
                 Saving Product...
               </>
             ) : (

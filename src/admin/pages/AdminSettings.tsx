@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminRequest } from "../services/api";
+import { SkeletonForm } from "../components/AdminSkeleton";
 
 type StoreSettings = {
   storeOpen: boolean;
@@ -223,13 +224,7 @@ export default function AdminSettings() {
     return (
       <div className={pageClass}>
         {heading}
-        <div className="rounded-xl border border-(--border) bg-white p-12 text-center">
-          <i
-            className="ri-loader-4-line block animate-spin text-[32px] text-(--navy)"
-            aria-hidden="true"
-          />
-          <p className="mt-3 text-[15px] text-(--grey)">Loading settings...</p>
-        </div>
+        <SkeletonForm />
       </div>
     );
   }

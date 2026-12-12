@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { adminRequest } from "../services/api";
+import { SkeletonMetricGrid, SkeletonTable } from "../components/AdminSkeleton";
 
 interface AdminOrder {
   id: string;
@@ -131,7 +132,7 @@ export default function AdminOverview() {
           className="flex h-11 cursor-pointer items-center gap-2 rounded-md border-[1.5px] border-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--navy) transition-colors duration-200 hover:bg-(--navy) hover:text-(--white) disabled:cursor-wait disabled:opacity-60"
         >
           <i
-            className={`ri-refresh-line text-[16px] ${loading ? "animate-spin" : ""}`}
+            className="ri-refresh-line text-[16px]"
             aria-hidden="true"
           />
           Refresh
@@ -151,15 +152,15 @@ export default function AdminOverview() {
 
       {/* Loading */}
       {loading && !data && (
-        <div className="rounded-xl border border-(--border) bg-(--white) p-10 text-center">
-          <i
-            className="ri-loader-4-line block animate-spin text-[32px] text-(--navy)"
-            aria-hidden="true"
-          />
-          <p className="mt-3 text-[15px] text-(--grey)">
-            Loading your store information...
-          </p>
-        </div>
+        <>
+          <SkeletonMetricGrid />
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+            <div className="xl:col-span-2">
+              <SkeletonTable rows={5} columns={5} />
+            </div>
+            <SkeletonTable rows={5} columns={1} />
+          </div>
+        </>
       )}
 
       {/* Dashboard content */}

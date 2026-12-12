@@ -6,6 +6,7 @@ import {
 } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { adminRequest } from "../services/api";
+import { SkeletonForm } from "../components/AdminSkeleton";
 
 interface Product {
   id: string;
@@ -363,13 +364,7 @@ export default function AdminEditProduct() {
   if (loading) {
     return (
       <div className="-m-5 min-h-[calc(100vh-76px)] bg-white p-5 sm:-m-8 sm:p-8">
-        <div className="rounded-xl border border-(--border) bg-white p-12 text-center">
-          <i
-            className="ri-loader-4-line block animate-spin text-[32px] text-(--navy)"
-            aria-hidden="true"
-          />
-          <p className="mt-3 text-[15px] text-(--grey)">Loading product...</p>
-        </div>
+        <SkeletonForm />
       </div>
     );
   }

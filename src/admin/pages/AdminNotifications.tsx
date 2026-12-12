@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { adminRequest } from "../services/api";
+import { SkeletonTable } from "../components/AdminSkeleton";
 
 type Notification = {
   id: string;
@@ -183,7 +184,7 @@ export default function AdminNotifications() {
             className="flex h-11 cursor-pointer items-center gap-2 rounded-md border-[1.5px] border-(--navy) px-5 text-[13px] font-semibold uppercase tracking-[0.06em] text-(--navy) transition-colors duration-200 hover:bg-(--navy) hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             <i
-              className={`ri-refresh-line text-[16px] ${loading ? "animate-spin" : ""}`}
+              className="ri-refresh-line text-[16px]"
               aria-hidden="true"
             />
             Refresh
@@ -276,15 +277,7 @@ export default function AdminNotifications() {
         </div>
 
         {loading ? (
-          <div className="p-12 text-center">
-            <i
-              className="ri-loader-4-line block animate-spin text-[32px] text-(--navy)"
-              aria-hidden="true"
-            />
-            <p className="mt-3 text-[15px] text-(--grey)">
-              Loading notifications...
-            </p>
-          </div>
+          <SkeletonTable rows={8} columns={4} />
         ) : filteredNotifications.length === 0 ? (
           <div className="p-12 text-center">
             <i

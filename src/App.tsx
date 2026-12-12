@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Outlet, Route, Routes } from "react-router-dom";
 
 import ScrollToTop from "./components/ScrollToTop";
@@ -6,18 +6,17 @@ import { CartProvider } from "./context/CartProvider";
 
 import { ProductCatalogProvider } from "./admin/context/ProductCatalogContext";
 import { API_BASE } from "./admin/services/api";
+import AdminApp from "./admin/AdminApp";
+import Header from "./components/Header";
+import Footer from "./components/Footer";
+import Home from "./Pages/Home";
+import Shop from "./Pages/Shop";
+import Contact from "./Pages/Contact";
+import Cart from "./Pages/Cart";
+import ProductPage from "./Pages/ProductPage";
+import Checkout from "./Pages/Checkout";
 
 import policeLogo from "./assets/images/policelogo.png";
-
-const Header = lazy(() => import("./components/Header"));
-const Footer = lazy(() => import("./components/Footer"));
-const Home = lazy(() => import("./Pages/Home"));
-const Shop = lazy(() => import("./Pages/Shop"));
-const Contact = lazy(() => import("./Pages/Contact"));
-const Cart = lazy(() => import("./Pages/Cart"));
-const ProductPage = lazy(() => import("./Pages/ProductPage"));
-const Checkout = lazy(() => import("./Pages/Checkout"));
-const AdminApp = lazy(() => import("./admin/AdminApp"));
 
 type StorefrontSettings = {
   storeOpen: boolean;
@@ -29,8 +28,6 @@ const StorefrontLayout = () => {
     storeOpen: true,
     maintenanceMode: false,
   });
-
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -52,10 +49,6 @@ const StorefrontLayout = () => {
         }
       } catch (error) {
         console.error("Storefront settings error:", error);
-      } finally {
-        if (active) {
-          setSettingsLoaded(true);
-        }
       }
     };
 
@@ -65,16 +58,6 @@ const StorefrontLayout = () => {
       active = false;
     };
   }, []);
-
-  if (!settingsLoaded) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="text-sm text-gray-500">
-          Loading store...
-        </div>
-      </div>
-    );
-  }
 
   if (settings.maintenanceMode) {
     return (
@@ -128,26 +111,18 @@ const App = () => {
       <CartProvider>
         <ScrollToTop />
 
-        <Suspense
-          fallback={
-            <div className="flex min-h-screen items-center justify-center text-sm text-gray-500">
-              Loading page...
-            </div>
-          }
-        >
-          <Routes>
-            <Route path="/admin/*" element={<AdminApp />} />
+        <Routes>
+          <Route path="/admin/*" element={<AdminApp />} />
 
-            <Route element={<StorefrontLayout />}>
-              <Route path="/" element={<Home />} />
-              <Route path="/shop" element={<Shop />} />
-              <Route path="/shop/:id" element={<ProductPage />} />
-              <Route path="/contact" element={<Contact />} />
-              <Route path="/cart" element={<Cart />} />
-              <Route path="/checkout" element={<Checkout />} />
-            </Route>
-          </Routes>
-        </Suspense>
+          <Route element={<StorefrontLayout />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/shop" element={<Shop />} />
+            <Route path="/shop/:id" element={<ProductPage />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/cart" element={<Cart />} />
+            <Route path="/checkout" element={<Checkout />} />
+          </Route>
+        </Routes>
       </CartProvider>
     </ProductCatalogProvider>
   );

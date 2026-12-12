@@ -86,7 +86,7 @@ const AdminLayout = () => {
   };
 
   return (
-    <div className="min-h-dvh bg-(--ivory) text-(--black)">
+    <div className="min-h-dvh bg-white text-(--black)">
       {sidebarOpen && (
         <button
           type="button"
@@ -102,18 +102,8 @@ const AdminLayout = () => {
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Soft glows, same as the login panel */}
-        <span
-          className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.1),transparent_70%)]"
-          aria-hidden="true"
-        />
-        <span
-          className="pointer-events-none absolute -bottom-32 -left-16 size-72 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.05),transparent_70%)]"
-          aria-hidden="true"
-        />
-
         {/* Brand */}
-        <div className="relative flex h-20 shrink-0 items-center justify-between border-b border-white/15 px-5">
+        <div className="relative flex h-20 shrink-0 items-center justify-between px-5">
           <div>
             <h1 className="text-[16px] font-bold uppercase tracking-[0.2em]">
               Police Zebra
@@ -126,7 +116,7 @@ const AdminLayout = () => {
           <button
             type="button"
             onClick={closeSidebar}
-            className="flex size-9 cursor-pointer items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-(--white) lg:hidden"
+            className="flex size-9 cursor-pointer items-center justify-center rounded-full text-white/75 transition-colors hover:text-(--white) lg:hidden"
             aria-label="Close sidebar"
           >
             <i className="ri-close-line text-[22px]" aria-hidden="true" />
@@ -152,7 +142,7 @@ const AdminLayout = () => {
                       `flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-semibold uppercase tracking-[0.06em] transition-colors duration-200 ${
                         isActive
                           ? "text-[#b9a98a]"
-                          : "text-white/75 hover:bg-white/10 hover:text-(--white)"
+                          : "text-white/75 hover:text-(--white)"
                       }`
                     }
                   >
@@ -166,7 +156,7 @@ const AdminLayout = () => {
         </nav>
 
         {/* Sidebar footer */}
-        <div className="relative shrink-0 border-t border-white/15 px-4 py-3">
+        <div className="relative shrink-0 px-4 py-3">
           <div className="mb-3 flex items-center gap-3 px-1">
             <div className="min-w-0">
               <p className="text-[12px] font-bold uppercase tracking-[0.12em]">
@@ -182,7 +172,7 @@ const AdminLayout = () => {
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-semibold uppercase tracking-[0.06em] text-white/75 transition-colors duration-200 hover:bg-white/10 hover:text-(--white) disabled:cursor-wait disabled:opacity-60"
+            className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-semibold uppercase tracking-[0.06em] text-white/75 transition-colors duration-200 hover:text-(--white) disabled:cursor-wait disabled:opacity-60"
           >
             <i className="ri-logout-box-r-line text-[18px]" aria-hidden="true" />
             {loggingOut ? "Logging out..." : "Logout"}
