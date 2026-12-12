@@ -1,14 +1,13 @@
 
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAdminAuth } from "../context/useAdminAuth";
-import { AdminShellSkeleton } from "./AdminSkeleton";
 
 const ProtectedAdmin = () => {
   const { isAuthenticated, loading } = useAdminAuth();
   const location = useLocation();
 
   if (loading) {
-    return <AdminShellSkeleton />;
+    return null;
   }
 
   if (!isAuthenticated) {

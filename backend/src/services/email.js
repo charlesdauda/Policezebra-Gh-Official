@@ -19,47 +19,89 @@ const resend = env.RESEND_API_KEY
 const BRAND = {
   name: "POLICE ZEBRA",
   navy: "#0B294D",
+  blue: "#2F80ED",
   black: "#080808",
-  grey: "#6B6B6B",
-  border: "#E4E4E7",
+  grey: "#5F6B7A",
+  steel: "#5B7089",
+  sky: "#9DB7D9",
+  soft: "#C9D6E8",
+  tint: "#EFF4FB",
+  border: "#DCE5F2",
+  page: "#EEF1F6",
 };
 
 const FONT = "Barlow,Arial,Helvetica,sans-serif";
 
 // Shared email UI pieces (markup only)
 const UI = {
-  label: `font-size:11px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.grey};`,
-  title: `margin:0 0 14px;font-size:18px;font-weight:600;letter-spacing:0.01em;text-transform:uppercase;color:${BRAND.black};`,
-  box: `border:1px solid ${BRAND.border};border-radius:6px;background:#ffffff;`,
-  badgeGreen: "display:inline-block;border:1px solid #B7D9C6;background:#ECFDF5;color:#065F46;border-radius:6px;padding:4px 12px;font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;",
-  badgeAmber: "display:inline-block;border:1px solid #E8CFA3;background:#FFFBEB;color:#B45309;border-radius:6px;padding:4px 12px;font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;",
+  label: `font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.steel};`,
+  title: `margin:0 0 14px;font-size:18px;font-weight:700;letter-spacing:0.01em;text-transform:uppercase;color:${BRAND.navy};`,
+  box: `border:1px solid ${BRAND.border};border-radius:8px;background:${BRAND.tint};`,
+  badgeGreen: "display:inline-block;border:1px solid #86D0A4;background:#DCFCE7;color:#14532D;border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;",
+  badgeSolidGreen: "display:inline-block;background:#22C55E;color:#052E16;border-radius:999px;padding:6px 14px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;",
+  badgeSolidAmber: "display:inline-block;background:#FBBF24;color:#3B2300;border-radius:999px;padding:6px 14px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;",
 };
 
-const brandHeader = () => `
+// Blue header with the headline inside it
+const brandHeader = ({
+  date = "",
+  badge = "",
+  badgeStyle = UI.badgeSolidGreen,
+  title = "",
+  intro = "",
+} = {}) => `
           <tr>
-            <td style="height:4px;background:${BRAND.navy};font-size:0;line-height:0;">&nbsp;</td>
+            <td style="background:${BRAND.navy};padding:30px 30px 0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td valign="top" style="font-size:15px;font-weight:700;letter-spacing:0.18em;color:#ffffff;">
+                    POLICE ZEBRA
+                    <div style="margin-top:6px;font-size:10px;font-weight:500;letter-spacing:0.14em;color:${BRAND.sky};">
+                      STYLE. CONFIDENCE. IDENTITY.
+                    </div>
+                  </td>
+                  <td align="right" valign="top" style="font-size:12px;line-height:1.5;color:${BRAND.sky};">
+                    ${date}
+                  </td>
+                </tr>
+              </table>
+            </td>
           </tr>
           <tr>
-            <td style="padding:28px 30px 24px;border-bottom:1px solid ${BRAND.border};">
-              <span style="display:inline-block;width:32px;height:1px;background:${BRAND.navy};vertical-align:middle;margin-right:10px;"></span><span style="font-size:13px;font-weight:600;letter-spacing:0.14em;color:${BRAND.black};vertical-align:middle;">
-                POLICE ZEBRA
-              </span>
-              <div style="margin-top:8px;font-size:11px;letter-spacing:0.12em;color:${BRAND.grey};">
-                STYLE. CONFIDENCE. IDENTITY.
-              </div>
+            <td style="background:${BRAND.navy};padding:34px 30px 40px;">
+              <span style="${badgeStyle}">${badge}</span>
+
+              <h1 style="margin:18px 0 12px;font-size:32px;line-height:1.15;
+                text-transform:uppercase;letter-spacing:0.01em;
+                color:#ffffff;font-weight:700;">
+                ${title}
+              </h1>
+
+              <p style="margin:0;font-size:15px;line-height:1.7;color:${BRAND.soft};">
+                ${intro}
+              </p>
             </td>
+          </tr>
+          <tr>
+            <td style="height:5px;background:${BRAND.blue};font-size:0;line-height:0;">&nbsp;</td>
           </tr>`;
 
-const brandFooter = (extra = "") => `
+// Blue footer
+const brandFooter = (
+  extra = "",
+  message = "Thank you for choosing Police Zebra. We appreciate your order."
+) => `
           <tr>
-            <td style="padding:26px 30px;border-top:1px solid ${BRAND.border};text-align:center;">
-              <div style="font-size:13px;font-weight:600;letter-spacing:0.14em;color:${BRAND.navy};">
+            <td style="background:${BRAND.navy};padding:30px;text-align:center;">
+              <div style="font-size:15px;font-weight:700;letter-spacing:0.18em;color:#ffffff;">
                 POLICE ZEBRA
               </div>
-              <p style="margin:10px 0 0;font-size:13px;line-height:1.7;color:${BRAND.grey};">
-                Thank you for choosing Police Zebra.
-                We appreciate your order.
+              <p style="margin:10px 0 0;font-size:13px;line-height:1.7;color:${BRAND.soft};">
+                ${message}
               </p>
+              <div style="margin-top:14px;font-size:10px;font-weight:500;letter-spacing:0.14em;color:${BRAND.sky};">
+                STYLE. CONFIDENCE. IDENTITY.
+              </div>
               ${extra}
             </td>
           </tr>`;
@@ -92,7 +134,7 @@ function renderItems(items) {
   return items.map((item) => `
     <tr>
       <td style="padding:16px 0;border-bottom:1px solid ${BRAND.border};">
-        <div style="font-size:15px;font-weight:600;color:${BRAND.black};">
+        <div style="font-size:15px;font-weight:700;color:${BRAND.black};">
           ${escapeHtml(item.productName)}
         </div>
         <div style="font-size:12px;color:${BRAND.grey};margin-top:5px;">
@@ -103,7 +145,7 @@ function renderItems(items) {
       </td>
       <td align="right" valign="middle"
         style="padding:16px 0;border-bottom:1px solid ${BRAND.border};
-        font-size:14px;font-weight:600;color:${BRAND.navy};white-space:nowrap;">
+        font-size:15px;font-weight:700;color:${BRAND.navy};white-space:nowrap;">
         ${money(item.totalPricePesewas)}
       </td>
     </tr>
@@ -125,8 +167,8 @@ function buildReceiptHtml({
 
   const inventoryNotice = inventoryReviewRequired
     ? `
-      <div style="padding:16px;border:1px solid #E8CFA3;background:#FFFBEB;
-        border-radius:6px;">
+      <div style="padding:16px;border:1px solid #F5D78A;background:#FFF8E1;
+        border-radius:8px;">
         <strong style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:#B45309;">Order review in progress</strong>
         <p style="margin:8px 0 0;font-size:13px;line-height:1.6;color:#B45309;">
           Your payment was received after the original stock reservation expired.
@@ -146,48 +188,33 @@ function buildReceiptHtml({
   <title>Police Zebra Order Receipt</title>
 </head>
 
-<body style="margin:0;padding:0;background:#ffffff;
+<body style="margin:0;padding:0;background:${BRAND.page};
   font-family:${FONT};color:${BRAND.black};">
 
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
-    style="background:#ffffff;padding:30px 12px;">
+    style="background:#EEF1F6;padding:30px 12px;">
     <tr>
       <td align="center">
 
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
-          style="max-width:620px;background:#ffffff;border:1px solid ${BRAND.border};
-          border-radius:12px;overflow:hidden;">
+          style="max-width:620px;background:#ffffff;border-radius:10px;overflow:hidden;">
 
           <!-- Brand header -->
-          ${brandHeader()}
-
-          <!-- Confirmation -->
-          <tr>
-            <td style="padding:32px 30px 20px;">
-
-              <span style="${UI.badgeGreen}">Payment confirmed</span>
-
-              <h1 style="margin:16px 0 10px;font-size:28px;line-height:1.2;
-                text-transform:uppercase;letter-spacing:0.01em;
-                color:${BRAND.black};font-weight:600;">
-                Thank you, ${customerName}.
-              </h1>
-
-              <p style="margin:0;font-size:15px;line-height:1.7;
-                color:${BRAND.grey};">
-                ${manualPayment
-                  ? "Your payment has been confirmed by the Police Zebra team."
-                  : "Your payment has been successfully verified."}
+          ${brandHeader({
+            date: escapeHtml(formatDate(order.createdAt)),
+            badge: "Payment confirmed",
+            badgeStyle: UI.badgeSolidGreen,
+            title: `Thank you, ${customerName}.`,
+            intro: `${manualPayment
+              ? "Your payment has been confirmed by the Police Zebra team."
+              : "Your payment has been successfully verified."}
                 Your Police Zebra order is confirmed.
-                Keep this email as your order receipt.
-              </p>
-
-            </td>
-          </tr>
+                Keep this email as your order receipt.`,
+          })}
 
           <!-- Order reference -->
           <tr>
-            <td style="padding:10px 30px 25px;">
+            <td style="padding:30px 30px 25px;">
 
               <table role="presentation" width="100%" cellspacing="0"
                 cellpadding="0" style="${UI.box}">
@@ -196,8 +223,8 @@ function buildReceiptHtml({
                     <div style="${UI.label}">
                       Order number
                     </div>
-                    <div style="margin-top:7px;font-size:20px;
-                      font-weight:600;color:${BRAND.navy};">
+                    <div style="margin-top:7px;font-size:22px;
+                      font-weight:700;color:${BRAND.navy};">
                       ${orderNumber}
                     </div>
                     <div style="margin-top:12px;font-size:12px;
@@ -256,8 +283,8 @@ function buildReceiptHtml({
                   <td style="padding:8px 0;${UI.label}">
                     Total paid
                   </td>
-                  <td align="right" style="padding:8px 0;font-size:24px;
-                    font-weight:600;color:${BRAND.navy};">
+                  <td align="right" style="padding:8px 0;font-size:30px;
+                    font-weight:700;color:${BRAND.navy};">
                     ${money(order.totalPesewas)}
                   </td>
                 </tr>
@@ -356,8 +383,8 @@ function buildReceiptHtml({
                       <p style="margin:12px 0 0;">
                         <a href="${escapeHtml(order.googleMapsLink)}"
                           style="font-size:12px;font-weight:600;letter-spacing:0.06em;
-                          text-transform:uppercase;color:${BRAND.navy};
-                          text-decoration:none;border-bottom:1px solid ${BRAND.navy};">
+                          text-transform:uppercase;color:${BRAND.blue};
+                          text-decoration:none;border-bottom:1px solid ${BRAND.blue};">
                           View delivery location
                         </a>
                       </p>
@@ -382,12 +409,12 @@ function buildReceiptHtml({
           <!-- Footer -->
           ${brandFooter(`
               ${manualPayment ? `
-                <p style="margin:14px 0 0;font-size:13px;color:${BRAND.grey};">
-                  Police Zebra contact: <strong style="color:${BRAND.black};">+233546272444</strong>
+                <p style="margin:16px 0 0;font-size:13px;color:${BRAND.soft};">
+                  Police Zebra contact: <strong style="color:#ffffff;">+233546272444</strong>
                 </p>
               ` : ""}
 
-              <p style="margin:16px 0 0;font-size:11px;color:${BRAND.grey};">
+              <p style="margin:16px 0 0;font-size:11px;color:${BRAND.sky};">
                 This is an automated order confirmation and payment receipt.
               </p>
           `)}
@@ -776,40 +803,29 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <title>Police Zebra Order Approved</title>
     </head>
-    <body style="margin:0;padding:0;background:#ffffff;
+    <body style="margin:0;padding:0;background:${BRAND.page};
       font-family:${FONT};color:${BRAND.black};">
 
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
-        style="background:#ffffff;padding:30px 12px;">
+        style="background:#EEF1F6;padding:30px 12px;">
         <tr>
           <td align="center">
 
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
-        style="max-width:620px;background:#ffffff;border:1px solid ${BRAND.border};
-        border-radius:12px;overflow:hidden;">
+        style="max-width:620px;background:#ffffff;border-radius:10px;overflow:hidden;">
 
-        ${brandHeader()}
-
-        <tr>
-          <td style="padding:32px 30px 20px;">
-            <span style="${UI.badgeAmber}">Order approved</span>
-
-            <h1 style="margin:16px 0 10px;font-size:28px;line-height:1.2;
-              text-transform:uppercase;letter-spacing:0.01em;
-              color:${BRAND.black};font-weight:600;">
-              Good news, ${escapeHtml(order.customerName)}!
-            </h1>
-
-            <p style="margin:0;font-size:15px;line-height:1.7;color:${BRAND.grey};">
-              Your Police Zebra order has been reviewed and approved.
+        ${brandHeader({
+          date: escapeHtml(formatDate(order.createdAt)),
+          badge: "Order approved",
+          badgeStyle: UI.badgeSolidAmber,
+          title: `Good news, ${escapeHtml(order.customerName)}!`,
+          intro: `Your Police Zebra order has been reviewed and approved.
               Our team will contact you shortly to arrange payment and delivery.
-              Your order is approved but has not yet been paid for.
-            </p>
-          </td>
-        </tr>
+              Your order is approved but has not yet been paid for.`,
+        })}
 
         <tr>
-          <td style="padding:10px 30px 25px;">
+          <td style="padding:30px 30px 25px;">
             <table role="presentation" width="100%" cellspacing="0"
               cellpadding="0" style="${UI.box}">
               <tr>
@@ -817,7 +833,7 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
                   <div style="${UI.label}">
                     Order number
                   </div>
-                  <div style="margin-top:7px;font-size:20px;font-weight:600;color:${BRAND.navy};">
+                  <div style="margin-top:7px;font-size:22px;font-weight:700;color:${BRAND.navy};">
                     ${escapeHtml(order.orderNumber)}
                   </div>
                 </td>
@@ -850,7 +866,7 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
                   Total due
                 </td>
                 <td align="right" style="padding:12px 0;border-top:1px solid ${BRAND.border};
-                  font-size:24px;font-weight:600;color:${BRAND.navy};">
+                  font-size:30px;font-weight:700;color:${BRAND.navy};">
                   ${money(order.totalPesewas)}
                 </td>
               </tr>
@@ -879,16 +895,7 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
           </td>
         </tr>
 
-        <tr>
-          <td style="padding:26px 30px;border-top:1px solid ${BRAND.border};text-align:center;">
-            <div style="font-size:13px;font-weight:600;letter-spacing:0.14em;color:${BRAND.navy};">
-              POLICE ZEBRA
-            </div>
-            <p style="margin:10px 0 0;font-size:13px;line-height:1.7;color:${BRAND.grey};">
-              Thank you for choosing Police Zebra.
-            </p>
-          </td>
-        </tr>
+        ${brandFooter("", "Thank you for choosing Police Zebra.")}
 
       </table>
 
