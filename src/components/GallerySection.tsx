@@ -231,58 +231,50 @@ const AutoScrollStrip = ({
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const pausedRef = useRef(false);
+  const activeIndexRef = useRef(0);
   const resumeTimer = useRef<number | undefined>(undefined);
+
+  const goTo = useCallback(
+    (index: number) => {
+      const track = trackRef.current;
+      if (!track || images.length === 0) return;
+
+      const nextIndex = (index + images.length) % images.length;
+      const image = track.children.item(nextIndex);
+      if (!(image instanceof HTMLElement)) return;
+
+      activeIndexRef.current = nextIndex;
+      const left =
+        image.getBoundingClientRect().left -
+        track.getBoundingClientRect().left +
+        track.scrollLeft;
+      track.scrollTo({ left, behavior: "smooth" });
+    },
+    [images.length]
+  );
 
   useEffect(() => {
     const track = trackRef.current;
-    if (!track) return;
-
-    if (images.length < 2) return;
+    if (!track || images.length < 2) return;
 
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
     if (reduceMotion) return;
 
-    const SPEED = 35; // pixels per second
-    const getLoopWidth = () => {
-      const firstRepeatedImage = track.children.item(images.length);
-      if (!(firstRepeatedImage instanceof HTMLElement)) return 0;
-
-      return (
-        firstRepeatedImage.getBoundingClientRect().left -
-        track.getBoundingClientRect().left +
-        track.scrollLeft
-      );
-    };
-    let position = track.scrollLeft;
-    let last = performance.now();
-    let frame = 0;
-
-    const tick = (now: number) => {
-      const delta = (now - last) / 1000;
-      last = now;
-
-      if (!pausedRef.current) {
-        const loopWidth = getLoopWidth();
-        if (loopWidth > 0) {
-          position = (position + SPEED * delta) % loopWidth;
-          track.scrollLeft = position;
-        }
-      } else {
-        position = track.scrollLeft;
+    const timer = window.setInterval(() => {
+      if (
+        window.matchMedia("(max-width: 767px)").matches &&
+        !pausedRef.current
+      ) {
+        goTo(activeIndexRef.current + 1);
       }
-
-      frame = requestAnimationFrame(tick);
-    };
-
-    frame = requestAnimationFrame(tick);
-
+    }, 4000);
     return () => {
-      cancelAnimationFrame(frame);
+      window.clearInterval(timer);
       window.clearTimeout(resumeTimer.current);
     };
-  }, [images.length]);
+  }, [goTo, images.length]);
 
   // Pause while the visitor is touching or swiping, resume shortly after
   const pause = () => {
@@ -297,25 +289,24 @@ const AutoScrollStrip = ({
     }, 2000);
   };
 
-  // Keep the loop seamless when swiping manually
   const handleScroll = () => {
     const track = trackRef.current;
     if (!track) return;
 
-    const firstRepeatedImage = track.children.item(images.length);
-    if (!(firstRepeatedImage instanceof HTMLElement)) return;
-
-    const loopWidth =
-      firstRepeatedImage.getBoundingClientRect().left -
-      track.getBoundingClientRect().left +
-      track.scrollLeft;
-    if (loopWidth <= 0) return;
-
-    if (track.scrollLeft >= loopWidth) track.scrollLeft %= loopWidth;
-    else if (track.scrollLeft <= 0) track.scrollLeft += loopWidth;
+    let nearestIndex = 0;
+    let nearestDistance = Infinity;
+    const trackLeft = track.getBoundingClientRect().left;
+    Array.from(track.children).forEach((child, index) => {
+      const distance = Math.abs(
+        (child as HTMLElement).getBoundingClientRect().left - trackLeft
+      );
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = index;
+      }
+    });
+    activeIndexRef.current = nearestIndex;
   };
-
-  const looped = images.length > 1 ? [...images, ...images] : images;
 
   return (
     <div
@@ -324,17 +315,15 @@ const AutoScrollStrip = ({
       onTouchEnd={resume}
       onTouchCancel={resume}
       onScroll={handleScroll}
-      className="flex gap-3 overflow-x-auto overscroll-x-contain [-ms-overflow-style:none] scrollbar-none md:hidden [&::-webkit-scrollbar]:hidden"
+      className="mx-auto flex w-full max-w-lg snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain [-ms-overflow-style:none] scrollbar-none md:hidden [&::-webkit-scrollbar]:hidden"
     >
-      {looped.map((image, index) => (
+      {images.map((image, index) => (
         <button
-          key={`${image.src}-${index}`}
+          key={image.src}
           type="button"
-          onClick={() => onOpen(index % images.length)}
-          aria-label={`Open image ${(index % images.length) + 1}: ${image.alt}`}
-          aria-hidden={index >= images.length}
-          tabIndex={index >= images.length ? -1 : 0}
-          className="aspect-3/4 w-[68vw] max-w-72 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-white"
+          onClick={() => onOpen(index)}
+          aria-label={`Open image ${index + 1}: ${image.alt}`}
+          className="aspect-3/4 w-full shrink-0 snap-always snap-start cursor-pointer overflow-hidden rounded-lg bg-white"
         >
           <img
             src={image.src}
@@ -373,7 +362,7 @@ const GallerySection = ({
 
       <div className="mt-10 sm:mt-12">
         {/* Mobile: horizontal auto-scrolling strip */}
-        <div className="pl-5 md:hidden">
+        <div className="px-5 md:hidden">
           <AutoScrollStrip images={images} onOpen={setOpenIndex} />
         </div>
 
