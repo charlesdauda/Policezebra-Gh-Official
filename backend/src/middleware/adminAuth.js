@@ -1,4 +1,3 @@
-
 import { jwtVerify, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
 import { env } from "../config/env.js";
@@ -13,7 +12,7 @@ export const ADMIN_SESSION_MINUTES = 30;
 export const adminCookieOptions = {
   httpOnly: true,
   secure: env.NODE_ENV === "production",
-  sameSite: env.NODE_ENV === "production" ? "none" : "lax",
+  sameSite: "lax",
   path: "/api",
   maxAge: ADMIN_SESSION_MINUTES * 60 * 1000,
 };
@@ -71,7 +70,7 @@ export async function requireAdmin(req, res, next) {
       res.clearCookie("pz_admin", {
         httpOnly: true,
         secure: env.NODE_ENV === "production",
-        sameSite: env.NODE_ENV === "production" ? "none" : "lax",
+        sameSite: "lax",
         path: "/api",
       });
 
@@ -104,4 +103,3 @@ export async function requireAdmin(req, res, next) {
     return next(error);
   }
 }
-
