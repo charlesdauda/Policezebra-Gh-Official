@@ -69,7 +69,7 @@ const Footer = () => {
                 policezebrastore@gmail.com
               </a>
               <a
-                href="tel:+233 55 985 7144"
+                href="tel:+233559857144"
                 className="flex items-center gap-3 text-(--grey) transition-colors hover:text-(--navy)"
               >
                 <i className="ri-phone-line text-[20px] text-(--navy)" aria-hidden="true" />

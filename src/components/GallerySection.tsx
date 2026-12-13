@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import modelOne from "../assets/images/model1.png";
+import modelTwo from "../assets/images/model2.png";
+import modelThree from "../assets/images/model3.png";
 import galleryOne from "../assets/images/gallery1.png";
 import galleryTwo from "../assets/images/gallery2.png";
 import galleryThree from "../assets/images/gallery3.png";
@@ -15,6 +18,9 @@ type GalleryImage = {
 };
 
 const galleryImages: GalleryImage[] = [
+  { src: modelOne, alt: "Model wearing a black Police Zebra t-shirt" },
+  { src: modelTwo, alt: "Model wearing a taupe Police Zebra t-shirt" },
+  { src: modelThree, alt: "Model wearing a black Police Zebra t-shirt with striped sleeves" },
   { src: galleryOne, alt: "Model wearing a colourful Police Zebra cardigan and socks" },
   { src: galleryTwo, alt: "Model wearing a red Police Zebra graphic t-shirt" },
   { src: galleryThree, alt: "Model wearing a burgundy Police Zebra tank top" },
@@ -117,7 +123,7 @@ const Lightbox = ({
             onClose();
           }}
           aria-label="Close gallery"
-          className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-white/30 text-[22px] transition-colors hover:bg-white/10"
+          className="flex size-10 cursor-pointer items-center justify-center rounded-none text-[22px]"
         >
           <i className="ri-close-line" aria-hidden="true" />
         </button>
@@ -125,7 +131,7 @@ const Lightbox = ({
 
       {/* Image */}
       <div
-        className="relative flex min-h-0 flex-1 items-center justify-center px-4 sm:px-20"
+        className="relative flex min-h-0 flex-1 items-center justify-center px-4 md:px-20"
         onTouchStart={(event) => {
           touchStartX.current = event.touches[0].clientX;
         }}
@@ -159,7 +165,7 @@ const Lightbox = ({
                 prev();
               }}
               aria-label="Previous image"
-              className="absolute left-3 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/40 text-[24px] text-white transition-colors hover:bg-white/15 sm:left-6"
+              className="absolute left-3 top-1/2 hidden size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/40 text-[24px] text-white transition-colors hover:bg-white/15 md:flex md:left-6"
             >
               <i className="ri-arrow-left-s-line" aria-hidden="true" />
             </button>
@@ -171,7 +177,7 @@ const Lightbox = ({
                 next();
               }}
               aria-label="Next image"
-              className="absolute right-3 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/40 text-[24px] text-white transition-colors hover:bg-white/15 sm:right-6"
+              className="absolute right-3 top-1/2 hidden size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/40 text-[24px] text-white transition-colors hover:bg-white/15 md:flex md:right-6"
             >
               <i className="ri-arrow-right-s-line" aria-hidden="true" />
             </button>
