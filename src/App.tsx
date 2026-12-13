@@ -15,6 +15,11 @@ import Contact from "./Pages/Contact";
 import Cart from "./Pages/Cart";
 import ProductPage from "./Pages/ProductPage";
 import Checkout from "./Pages/Checkout";
+import {
+  CustomerFeedback,
+  FAQs,
+  PolicyPage,
+} from "./Pages/SupportPages";
 
 import policeLogo from "./assets/images/policelogo.png";
 
@@ -119,6 +124,24 @@ const App = () => {
             <Route path="/shop" element={<Shop />} />
             <Route path="/shop/:id" element={<ProductPage />} />
             <Route path="/contact" element={<Contact />} />
+            <Route path="/faqs" element={<FAQs />} />
+            <Route path="/customer-feedback" element={<CustomerFeedback />} />
+            <Route
+              path="/terms-of-service"
+              element={<PolicyPage policy="terms" />}
+            />
+            <Route
+              path="/refund-policy"
+              element={<PolicyPage policy="refund" />}
+            />
+            <Route
+              path="/shipping-policy"
+              element={<PolicyPage policy="shipping" />}
+            />
+            <Route
+              path="/cancellation-policy"
+              element={<PolicyPage policy="cancellation" />}
+            />
             <Route path="/cart" element={<Cart />} />
             <Route path="/checkout" element={<Checkout />} />
           </Route>

@@ -16,16 +16,12 @@ const COLUMNS = [
   {
     title: "Help",
     links: [
-      { label: "Returns & Exchanges", to: "/about" },
-      { label: "Privacy Policy", to: "/about" },
-      { label: "Terms & Conditions", to: "/about" },
-    ],
-  },
-  {
-    title: "About",
-    links: [
-      { label: "Our Story", to: "/about" },
-      { label: "Contact", to: "/contact" },
+      { label: "FAQs", to: "/faqs" },
+      { label: "Customer feedback", to: "/customer-feedback" },
+      { label: "Terms of Service", to: "/terms-of-service" },
+      { label: "Refund policy", to: "/refund-policy" },
+      { label: "Shipping policy", to: "/shipping-policy" },
+      { label: "Cancellation policy", to: "/cancellation-policy" },
     ],
   },
 ];
@@ -47,7 +43,7 @@ const Footer = () => {
   return (
     <footer className="border-t border-(--border) bg-(--white)">
       <div className="mx-auto w-full max-w-350 px-5 sm:px-6">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-12 sm:py-16 lg:grid-cols-[1.2fr_0.8fr_0.9fr_0.8fr_1.6fr] lg:gap-10 lg:py-20">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-12 sm:py-16 lg:grid-cols-[1.1fr_0.8fr_1.2fr_1.7fr] lg:gap-10 lg:py-20">
           <div className="col-span-2 space-y-5 lg:col-span-1">
             <p className="flex items-start gap-3 text-[16px] font-medium leading-normal text-(--black)">
               <i
@@ -119,13 +115,11 @@ const Footer = () => {
           </div>
 
           {/* Link columns */}
-          {COLUMNS.map((col, i) => (
+          {COLUMNS.map((col) => (
             <nav
               key={col.title}
               aria-label={col.title}
-              className={`order-3 lg:order-0 ${
-                i === COLUMNS.length - 1 ? "col-span-2 sm:col-span-1" : ""
-              }`}
+              className="order-3 lg:order-0"
             >
               <h3 className="text-[18px] font-semibold uppercase leading-none tracking-[0.01em] text-(--black) sm:text-[20px]">
                 {col.title}
