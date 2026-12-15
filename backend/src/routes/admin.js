@@ -12,6 +12,7 @@ import { releaseOrderReservation } from "../services/orders.js";
 import {
   sendOrderPaidEmail,
   sendOrderApprovalEmail,
+  sendOrderCancellationEmail,
   sendManualPaymentReceiptEmail,
 } from "../services/email.js";
 import {
@@ -1212,6 +1213,10 @@ router.get(
         payment_receipt: receipts.find(
           (receipt) => receipt.emailType === "payment_receipt",
         ) || null,
+
+        order_cancellation: receipts.find(
+          (receipt) => receipt.emailType === "order_cancellation",
+        ) || null,
       };
 
       res.json({
@@ -1239,6 +1244,7 @@ router.post(
           emailType: z.enum([
             "order_approval",
             "payment_receipt",
+            "order_cancellation",
           ]),
           confirmNotAccepted: z.boolean().default(false),
         })
@@ -1350,7 +1356,7 @@ router.post(
         result = await sendOrderApprovalEmail({
           orderNumber: order.orderNumber,
         });
-      } else {
+      } else if (emailType === "payment_receipt") {
         if (order.paymentStatus !== "paid") {
           throw new HttpError(
             409,
@@ -1379,6 +1385,17 @@ router.post(
             inventoryReviewRequired: order.inventoryReviewRequired,
           });
         }
+      } else {
+        if (order.status !== "cancelled") {
+          throw new HttpError(
+            409,
+            "A cancellation email can only be sent after the order has been cancelled.",
+          );
+        }
+
+        result = await sendOrderCancellationEmail({
+          orderNumber: order.orderNumber,
+        });
       }
 
       return res.json({
@@ -1512,7 +1529,25 @@ router.patch(
           );
         }
 
-        return res.json({ order: updated });
+        let email;
+
+        try {
+          email = await sendOrderCancellationEmail({
+            orderNumber: updated.orderNumber,
+          });
+        } catch (emailError) {
+          console.error(
+            `Order cancellation email failed for ${updated.orderNumber}:`,
+            emailError.message,
+          );
+
+          email = {
+            sent: false,
+            error: emailError.message || "Cancellation email failed.",
+          };
+        }
+
+        return res.json({ order: updated, email });
       }
 
       const [updated] = await db

@@ -362,7 +362,7 @@ export default function AdminAddProduct() {
                 required
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                placeholder="e.g. Hoodies, T-Shirts, Shoes"
+                placeholder="e.g. Hoodies, T-shirts, Shoes"
                 className="w-full px-4 h-11 rounded-md border border-(--border) bg-white text-[15px] text-(--black) outline-none transition-colors placeholder:text-(--grey)/60 focus:border-(--navy)"
               />
             </div>

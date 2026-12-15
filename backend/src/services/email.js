@@ -1225,6 +1225,235 @@ export async function sendOrderApprovalEmail({ orderNumber }) {
   };
 }
 
+export async function sendOrderCancellationEmail({ orderNumber }) {
+  if (!env.RESEND_API_KEY || !env.EMAIL_FROM || !resend) {
+    throw new Error(
+      "Email configuration is incomplete. Check RESEND_API_KEY and EMAIL_FROM.",
+    );
+  }
+
+  if (!orderNumber) {
+    throw new Error("Order number is required.");
+  }
+
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.orderNumber, orderNumber))
+    .limit(1);
+
+  if (!order) {
+    throw new Error(`Order ${orderNumber} was not found.`);
+  }
+
+  if (order.status !== "cancelled") {
+    throw new Error(
+      "Cannot send cancellation email: the order has not been cancelled.",
+    );
+  }
+
+  const recipientEmail = order.customerEmail.trim().toLowerCase();
+  const html = `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Police Zebra Order Cancelled</title>
+    </head>
+    <body style="margin:0;padding:0;background:${BRAND.page};
+      font-family:${FONT};color:${BRAND.black};">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+        style="background:#EEF1F6;padding:30px 12px;">
+        <tr><td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+            style="max-width:620px;background:#ffffff;border-radius:10px;overflow:hidden;">
+            ${brandHeader({
+              date: escapeHtml(formatDate(order.updatedAt)),
+              badge: "Order cancelled",
+              title: `Hello, ${escapeHtml(order.customerName)}`,
+              intro: `Your Police Zebra order ${escapeHtml(order.orderNumber)} has been cancelled by our team.`,
+            })}
+            <tr>
+              <td style="padding:30px;font-size:14px;line-height:1.7;color:${BRAND.grey};">
+                If you have questions about this cancellation, please contact our team and include your order number.
+              </td>
+            </tr>
+            ${brandFooter("", "We hope to serve you again soon.")}
+          </table>
+        </td></tr>
+      </table>
+    </body>
+    </html>
+  `;
+  const textBody = [
+    "POLICE ZEBRA",
+    "ORDER CANCELLED",
+    "",
+    `Hello ${order.customerName},`,
+    `Your Police Zebra order ${order.orderNumber} has been cancelled by our team.`,
+    "",
+    "If you have questions about this cancellation, please contact our team and include your order number.",
+    "",
+    "We hope to serve you again soon.",
+  ].join("\n");
+
+  await db
+    .insert(orderReceiptEmails)
+    .values({
+      orderId: order.id,
+      emailType: "order_cancellation",
+      recipientEmail,
+      status: "pending",
+    })
+    .onConflictDoNothing({
+      target: [
+        orderReceiptEmails.orderId,
+        orderReceiptEmails.emailType,
+      ],
+    });
+
+  const [receipt] = await db
+    .select()
+    .from(orderReceiptEmails)
+    .where(
+      and(
+        eq(orderReceiptEmails.orderId, order.id),
+        eq(orderReceiptEmails.emailType, "order_cancellation"),
+      ),
+    )
+    .limit(1);
+
+  if (!receipt) {
+    throw new Error("Could not retrieve the cancellation email tracking record.");
+  }
+
+  const [claimedReceipt] = await db
+    .update(orderReceiptEmails)
+    .set({
+      status: "sending",
+      attempts: sql`${orderReceiptEmails.attempts} + 1`,
+      recipientEmail,
+      lastError: null,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(orderReceiptEmails.id, receipt.id),
+        inArray(orderReceiptEmails.status, ["pending", "failed"]),
+      ),
+    )
+    .returning({ id: orderReceiptEmails.id });
+
+  if (!claimedReceipt) {
+    const [currentReceipt] = await db
+      .select()
+      .from(orderReceiptEmails)
+      .where(eq(orderReceiptEmails.id, receipt.id))
+      .limit(1);
+
+    if (currentReceipt?.status === "sent") {
+      return {
+        sent: true,
+        alreadySent: true,
+        id: currentReceipt.resendEmailId,
+        orderNumber,
+      };
+    }
+
+    return {
+      sent: false,
+      alreadyInProgress: currentReceipt?.status === "sending",
+      orderNumber,
+    };
+  }
+
+  let result;
+
+  try {
+    result = await resend.emails.send({
+      from: env.EMAIL_FROM,
+      to: recipientEmail,
+      subject: `Your Police Zebra order ${order.orderNumber} has been cancelled`,
+      html,
+      text: textBody,
+    });
+  } catch (error) {
+    const errorMessage =
+      error?.message || "Unknown cancellation email error.";
+
+    await db
+      .update(orderReceiptEmails)
+      .set({
+        lastError: `Uncertain sending outcome: ${errorMessage}`.slice(0, 5000),
+        updatedAt: new Date(),
+      })
+      .where(eq(orderReceiptEmails.id, receipt.id));
+
+    throw new Error(
+      "The cancellation email sending outcome is uncertain. Check Resend before retrying.",
+    );
+  }
+
+  if (result.error) {
+    const errorMessage =
+      result.error.message || "Resend could not send the cancellation email.";
+    const statusCode = Number(result.error.statusCode);
+
+    await db
+      .update(orderReceiptEmails)
+      .set({
+        ...(statusCode >= 400 && statusCode < 500
+          ? { status: "failed" }
+          : {}),
+        lastError:
+          statusCode >= 400 && statusCode < 500
+            ? errorMessage.slice(0, 5000)
+            : `Uncertain sending outcome: ${errorMessage}`.slice(0, 5000),
+        updatedAt: new Date(),
+      })
+      .where(eq(orderReceiptEmails.id, receipt.id));
+
+    throw new Error(errorMessage);
+  }
+
+  if (!result.data?.id) {
+    await db
+      .update(orderReceiptEmails)
+      .set({
+        lastError:
+          "Uncertain sending outcome: Resend returned no email ID. Sending outcome is uncertain.",
+        updatedAt: new Date(),
+      })
+      .where(eq(orderReceiptEmails.id, receipt.id));
+
+    throw new Error(
+      "Resend returned no email ID. Check Resend before retrying.",
+    );
+  }
+
+  await db
+    .update(orderReceiptEmails)
+    .set({
+      status: "sent",
+      resendEmailId: result.data.id,
+      lastError: null,
+      sentAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(orderReceiptEmails.id, receipt.id));
+
+  console.log(
+    `Police Zebra cancellation email submitted. Order: ${orderNumber}, Resend ID: ${result.data.id}`,
+  );
+
+  return {
+    sent: true,
+    id: result.data.id,
+    orderNumber,
+  };
+}
+
 export async function sendManualPaymentReceiptEmail({ orderNumber }) {
   if (!env.RESEND_API_KEY || !env.EMAIL_FROM || !resend) {
     throw new Error(

@@ -201,7 +201,13 @@ const AdminOrders = () => {
     setSuccess("");
 
     try {
-      const data = await adminRequest<{ order: Order }>(
+      const data = await adminRequest<{
+        order: Order;
+        email?: {
+          sent: boolean;
+          alreadyInProgress?: boolean;
+        };
+      }>(
         `/orders/${order.id}/status`,
         {
           method: "PATCH",
@@ -214,7 +220,13 @@ const AdminOrders = () => {
       );
 
       setSuccess(
-        `Order ${order.orderNumber} updated to ${statusLabels[nextStatus]}.`
+        nextStatus === "cancelled"
+          ? data.email?.sent
+            ? `Order ${order.orderNumber} cancelled and customer email sent.`
+            : data.email?.alreadyInProgress
+              ? `Order ${order.orderNumber} cancelled; customer email is being sent.`
+              : `Order ${order.orderNumber} cancelled, but the customer email could not be sent. Review the email status in order details.`
+          : `Order ${order.orderNumber} updated to ${statusLabels[nextStatus]}.`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to update order.");

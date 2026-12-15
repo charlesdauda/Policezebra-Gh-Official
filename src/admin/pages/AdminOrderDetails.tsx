@@ -85,6 +85,7 @@ type ReceiptResponse = {
   receipts: {
     order_approval: Receipt | null;
     payment_receipt: Receipt | null;
+    order_cancellation: Receipt | null;
   };
 };
 
@@ -150,8 +151,11 @@ const AdminOrderDetails = () => {
   const [paymentReceipt, setPaymentReceipt] =
     useState<Receipt | null>(null);
 
+  const [cancellationReceipt, setCancellationReceipt] =
+    useState<Receipt | null>(null);
+
   const [retryingEmailType, setRetryingEmailType] = useState<
-    "order_approval" | "payment_receipt" | null
+    "order_approval" | "payment_receipt" | "order_cancellation" | null
   >(null);
 
   const [loading, setLoading] = useState(true);
@@ -180,9 +184,11 @@ const AdminOrderDetails = () => {
 
         setApprovalReceipt(receiptData.receipts.order_approval);
         setPaymentReceipt(receiptData.receipts.payment_receipt);
+        setCancellationReceipt(receiptData.receipts.order_cancellation);
       } catch {
         setApprovalReceipt(null);
         setPaymentReceipt(null);
+        setCancellationReceipt(null);
       }
     } catch (err) {
       setError(
@@ -293,7 +299,13 @@ const AdminOrderDetails = () => {
     setSuccess("");
 
     try {
-      const data = await adminRequest<{ order: Order }>(
+      const data = await adminRequest<{
+        order: Order;
+        email?: {
+          sent: boolean;
+          alreadyInProgress?: boolean;
+        };
+      }>(
         `/orders/${order.id}/status`,
         {
           method: "PATCH",
@@ -304,8 +316,29 @@ const AdminOrderDetails = () => {
       setOrder(data.order);
 
       setSuccess(
-        `Order status updated to ${statusLabels[nextStatus]}.`
+        nextStatus === "cancelled"
+          ? data.email?.sent
+            ? "Order cancelled and customer email sent."
+            : data.email?.alreadyInProgress
+              ? "Order cancelled; customer email is being sent."
+              : "Order cancelled, but the customer email could not be sent. Check the email status below."
+          : `Order status updated to ${statusLabels[nextStatus]}.`
       );
+
+      if (nextStatus === "cancelled") {
+        try {
+          const receiptData = await adminRequest<ReceiptResponse>(
+            `/orders/${order.id}/receipt`
+          );
+          setCancellationReceipt(receiptData.receipts.order_cancellation);
+        } catch (receiptError) {
+          const message =
+            receiptError instanceof Error
+              ? receiptError.message
+              : "Unable to refresh the cancellation email status.";
+          setError(`Order cancelled, but email status could not be refreshed. ${message}`);
+        }
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to update order."
@@ -315,9 +348,9 @@ const AdminOrderDetails = () => {
     }
   };
 
-  // Retry either the approval email or payment receipt
+  // Retry an order email after checking its recorded delivery status.
   const retryReceipt = async (
-    emailType: "order_approval" | "payment_receipt",
+    emailType: "order_approval" | "payment_receipt" | "order_cancellation",
     confirmNotAccepted = false
   ) => {
     if (!order) return;
@@ -325,7 +358,9 @@ const AdminOrderDetails = () => {
     const emailLabel =
       emailType === "order_approval"
         ? "order approval email"
-        : "payment receipt";
+        : emailType === "payment_receipt"
+          ? "payment receipt"
+          : "cancellation email";
 
     setRetryingEmailType(emailType);
     setError("");
@@ -335,7 +370,7 @@ const AdminOrderDetails = () => {
       const data = await adminRequest<{
         success: boolean;
         message: string;
-        emailType: "order_approval" | "payment_receipt";
+        emailType: "order_approval" | "payment_receipt" | "order_cancellation";
         alreadySent?: boolean;
       }>(`/orders/${order.id}/receipt/retry`, {
         method: "POST",
@@ -351,14 +386,32 @@ const AdminOrderDetails = () => {
 
       setApprovalReceipt(receiptData.receipts.order_approval);
       setPaymentReceipt(receiptData.receipts.payment_receipt);
+      setCancellationReceipt(receiptData.receipts.order_cancellation);
 
       setSuccess(data.message || `${emailLabel} retry completed.`);
     } catch (err) {
-      setError(
+      const errorMessage =
         err instanceof Error
           ? err.message
-          : `Unable to retry ${emailLabel}.`
-      );
+          : `Unable to retry ${emailLabel}.`;
+
+      try {
+        const receiptData = await adminRequest<ReceiptResponse>(
+          `/orders/${order.id}/receipt`
+        );
+        setApprovalReceipt(receiptData.receipts.order_approval);
+        setPaymentReceipt(receiptData.receipts.payment_receipt);
+        setCancellationReceipt(receiptData.receipts.order_cancellation);
+      } catch (receiptError) {
+        const receiptErrorMessage =
+          receiptError instanceof Error
+            ? receiptError.message
+            : "Unable to refresh the email status.";
+        setError(`${errorMessage} ${receiptErrorMessage}`);
+        return;
+      }
+
+      setError(errorMessage);
     } finally {
       setRetryingEmailType(null);
     }
@@ -736,6 +789,16 @@ const AdminOrderDetails = () => {
                 retrying={retryingEmailType === "payment_receipt"}
                 onRetry={() => void retryReceipt("payment_receipt")}
                 onRecover={() => void retryReceipt("payment_receipt", true)}
+              />
+
+              <ReceiptPanel
+                title="Cancellation email"
+                recipient={order.customerEmail}
+                receipt={cancellationReceipt}
+                eligible={order.status === "cancelled"}
+                retrying={retryingEmailType === "order_cancellation"}
+                onRetry={() => void retryReceipt("order_cancellation")}
+                onRecover={() => void retryReceipt("order_cancellation", true)}
               />
             </div>
           </section>
